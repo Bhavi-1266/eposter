@@ -61,7 +61,7 @@ local function render()
         return table.concat(chars)
     end
     local unit = math.min(w,h)
-    local footer_height = math.floor((state.time_mode and .12*unit or 48*scale) + .5)
+    local footer_height = math.floor((state.time_mode and .072*unit or 48*scale) + .5)
     if state.information and board_visible then
         local page_fade = 0
         if board_started then
@@ -188,7 +188,7 @@ local function render()
         local padding = unit*.04
         local divider = math.max(1, math.floor(unit/1080+.5))
         local underline = 2*divider
-        local type_unit = unit*.75
+        local type_unit = unit*.45
         local label_size, id_size, timer_size = type_unit*.032, type_unit*.0545, type_unit*.086
         local gap = type_unit*.0055
         local label_height = label_size*1.15
@@ -221,10 +221,11 @@ local function render()
             elseif left < 300 then
                 fill, ink = 'C2E2FF', '162D51'
             end
-            local timer_padding = type_unit*.0125
+            local timer_padding = math.max(0, math.min(type_unit*.0125,
+                (footer_height-divider-underline-label_height-gap-timer_size)/2))
             local height = math.floor(label_height+gap+timer_size+2*timer_padding+.5)+underline
             local tx = math.floor((lw-clock_width)/2)
-            local ty = math.floor(cy-height/2)
+            local ty = math.max(y+divider, math.floor(cy-height/2))
             local label_y = ty+timer_padding+label_height/2
             local timer_y = ty+timer_padding+label_height+gap+timer_size/2
             box(tx,ty,clock_width,height,fill,'00')

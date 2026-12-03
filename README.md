@@ -228,7 +228,7 @@ timestamps reflect the last saved feed change.
 ### Rendering and transitions
 
 Stills stretch to fit the media area above the footer. Videos and animated GIFs
-keep their aspect ratio. Time mode reserves a footer equal to 12% of the shorter
+keep their aspect ratio. Time mode reserves a footer equal to 7.2% of the shorter
 display edge. The other playback layouts use a compact footer, and Info renders
 its directory in the same mpv window. Rotation applies to the media, overlays,
 and pointer. Set the desktop output to 3840×2160 for native UHD. The player

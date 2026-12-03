@@ -59,7 +59,7 @@ def overlay_scale(size):
 
 def footer_height(size, time_mode=False):
     if time_mode:
-        return round(.12*min(size))
+        return round(.072*min(size))
     return round(48*overlay_scale(size))
 
 
