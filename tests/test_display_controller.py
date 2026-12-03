@@ -42,6 +42,8 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(paper,'a')
         self.controller.tick(250)
         self.assertEqual(self.display.overlay.call_args.kwargs['deadline'],400)
+        self.assertTrue(self.display.show.call_args.kwargs['time_mode'])
+        self.assertTrue(self.display.overlay.call_args.kwargs['time_mode'])
 
     def test_radxa_profile_keeps_hardware_decoder_during_config_reload(self):
         self.config['display']['video_profile'] = 'radxa-zero3'
@@ -83,6 +85,7 @@ class ControllerTests(unittest.TestCase):
                 overlay = self.display.overlay.call_args.kwargs
                 self.assertEqual(overlay['paper_id'], '003155')
                 self.assertEqual(overlay['deadline'], 500)
+                self.assertFalse(overlay['time_mode'])
 
     def test_changed_api_deadline_takes_effect(self):
         self.controller.records=[record(end=500)]
@@ -224,7 +227,7 @@ class ControllerTests(unittest.TestCase):
         self.controller.rotation = 90
         self.controller.remote_key = (True, '/dev/null', 64, 2.0)
         self.controller.remote_input({'type': 'motion', 'dx': 10, 'dy': -5}, 200)
-        expected_y = (960 - footer_height(self.display.size)) / 2 - 20
+        expected_y = (960 - footer_height(self.display.size, time_mode=True)) / 2 - 20
         self.assertEqual((self.controller.pointer_x, self.controller.pointer_y), (260, expected_y))
         self.controller.tick(200.5)
         self.assertEqual(self.display.overlay.call_args.kwargs['pointer'], {'x': 260, 'y': expected_y})
@@ -236,7 +239,7 @@ class ControllerTests(unittest.TestCase):
         self.controller.pointer_x, self.controller.pointer_y = (100, 150)
         self.display.inputs.return_value = [['TOUCHPAD_AIM_START']]
         self.controller.tick(199.5)
-        center_y = (960 - footer_height(self.display.size)) / 2
+        center_y = (960 - footer_height(self.display.size, time_mode=True)) / 2
         self.assertEqual(self.display.overlay.call_args.kwargs['pointer'], {'x': 270, 'y': center_y})
         self.display.inputs.return_value = [['TOUCHPAD_AIM', '10', '-5']]
         self.controller.tick(200)
@@ -372,16 +375,19 @@ class PreparationTests(unittest.TestCase):
             self.assertEqual(logical.getpixel((w//2,h-footer_height(size)-2)),(255,0,0,255))
 
     def test_media_viewport_reserves_footer_in_every_orientation(self):
-        for size in ((1920,1080),(3840,2160)):
+        for size, compact, ledger in (((1920,1080), 48, 173), ((3840,2160), 96, 346)):
             for rotation,side in ((0,'bottom'),(90,'left'),(180,'top'),(270,'right')):
-                with self.subTest(size=size,rotation=rotation):
-                    w,h=logical_size(size,rotation)
-                    self.assertEqual(media_size(size,rotation),(w,h-footer_height(size)))
-                    margins=media_margins(size,rotation)
-                    extent=size[0] if rotation%180 else size[1]
-                    self.assertAlmostEqual(margins.pop(side)*extent,footer_height(size))
-                    self.assertTrue(all(value==0 for value in margins.values()))
-                    self.assertTrue(all(value==0 for value in media_margins(size,rotation,menu=True).values()))
+                for time_mode, expected in ((False, compact), (True, ledger)):
+                    with self.subTest(size=size, rotation=rotation, time_mode=time_mode):
+                        w, h = logical_size(size, rotation)
+                        strip = footer_height(size, time_mode)
+                        self.assertEqual(strip, expected)
+                        self.assertEqual(media_size(size, rotation, time_mode), (w, h-strip))
+                        margins = media_margins(size, rotation, time_mode=time_mode)
+                        extent = size[0] if rotation%180 else size[1]
+                        self.assertAlmostEqual(margins.pop(side)*extent, strip)
+                        self.assertTrue(all(value==0 for value in margins.values()))
+                        self.assertTrue(all(value==0 for value in media_margins(size, rotation, menu=True).values()))
 
     def test_menu_scales_geometry_and_preserves_footer_space_at_4k(self):
         for size in ((1920,1080),(1080,1920)):

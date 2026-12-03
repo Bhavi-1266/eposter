@@ -207,8 +207,8 @@ def visual_test(args):
         Image.new('RGB',(960,540),(40,60,180)).save(second)
         Image.new('RGB',(160,90),(30,140,30)).save(gif, save_all=True, append_images=[Image.new('RGB',(160,90),(160,160,30))], duration=200, loop=0)
         subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-f','lavfi','-i','color=c=blue:s=320x180:r=25','-t','0.6','-c:v','mpeg4',str(video)],check=True,timeout=15)
-        def show(path, rotation=0, menu=None):
-            display.show(path,rotation,menu)
+        def show(path, rotation=0, menu=None, *, time_mode=False):
+            display.show(path,rotation,menu,time_mode=time_mode)
             end = time.monotonic()+12
             while display.shown != display.requested:
                 if display.error:
@@ -308,7 +308,8 @@ def visual_test(args):
                 right = ink.crop((w*3//4,0,w,strip)).getbbox()
                 assert right, 'Missing right address'
                 right_gap = w-(w*3//4+right[2])
-                assert 8*overlay_scale(screen_size) <= right_gap <= 32*overlay_scale(screen_size), (rotation,right_gap)
+                # The glyph's side bearing adds a few pixels past the alignment point.
+                assert 8*overlay_scale(screen_size) <= right_gap <= 38*overlay_scale(screen_size), (rotation,right_gap)
                 normal_height = check_timer(logical)
             for name, remaining in (('warning', 120), ('urgent', 60), ('expired', 0)):
                 display.overlay(deadline=int(time.time())+remaining,paper_id='3263',ip='192.0.2.10',rotation=rotation)
@@ -318,6 +319,45 @@ def visual_test(args):
                 with Image.open(filename) as snapshot:
                     height = check_timer(snapshot.rotate(rotation,expand=True).convert('RGB'))
                     assert abs(height-normal_height) <= 3*overlay_scale(screen_size), 'Timer changed size'
+
+        for rotation in (0, 90, 180, 270):
+            show(first, rotation, time_mode=True)
+            strip = footer_height(screen_size, time_mode=True)
+            unit = min(screen_size)
+            dimensions = player.command('get_property', 'osd-dimensions')
+            side = {0: 'mb', 90: 'ml', 180: 'mt', 270: 'mr'}[rotation]
+            assert abs(dimensions[side]-strip) <= 1, (rotation, dimensions)
+            for remaining, color in ((300, (255,255,255)), (299, (255,226,194)),
+                                     (120, (255,226,194)), (119, (255,153,155))):
+                filename = output/f'white-ledger-{rotation}-{remaining}.png'
+                for _ in range(4):
+                    now = int(time.time())
+                    display.overlay(deadline=now+remaining, paper_id='01242',
+                                    screen_number=7, ip='192.0.2.10', rotation=rotation,
+                                    time_mode=True)
+                    while int(time.time()) == now and player.properties.get('eposter-countdown') != str(remaining):
+                        time.sleep(.02)
+                    if int(time.time()) != now:
+                        continue
+                    time.sleep(.12)
+                    player.command('screenshot-to-file', str(filename), 'window')
+                    if int(time.time()) == now:
+                        break
+                else:
+                    raise AssertionError('Could not capture the exact countdown boundary')
+                with Image.open(filename) as snapshot:
+                    logical = snapshot.rotate(rotation, expand=True).convert('RGB')
+                w, h = logical.size
+                sample = logical.getpixel((w//2+round(.12*unit), h-strip//2))
+                assert max(abs(a-b) for a,b in zip(sample,color)) < 4, (rotation, remaining, sample)
+                assert logical.getpixel((w//4,h-strip+3)) == (255,255,255)
+                assert max(abs(a-b) for a,b in zip(logical.getpixel((w-3,2)),(180,40,50))) < 8
+                footer = logical.crop((0,h-strip,w,h))
+                assert color_mask(footer.crop((0,0,w//4,strip)), (32,32,32)).getbbox()
+                assert color_mask(footer.crop((w*3//4,0,w,strip)), (32,32,32)).getbbox()
+                url = logical.crop((w-round(.3*unit),0,w,round(.05*unit)))
+                assert color_mask(url, (102,102,102)).getbbox(), 'Missing quiet URL'
+
         menu={'key':(1,0,0),'items':[{'path':first,'paper_id':42},{'path':video,'paper_id':43}], 'offset':0,'selected':0}
         display.overlay(ip='192.0.2.10',rotation=0,menu=True)
         show(None,0,menu)
@@ -333,7 +373,7 @@ def visual_test(args):
             assert color_mask(footer, (185,28,28)).getbbox() is None
             assert color_mask(footer, (248,240,222)).getbbox() is None
         assert dark == 0, f'{dark}/{frames} frames went black at the center'
-        (output/'result.txt').write_text(f'PASS: {args.resolution}; {frames} captured transition frames at {capture_fps} fps, {dark} black center frames; all test media observed; same window {window} and PID {pid}; reserved thin footer, top-right timer through expiry, left screen number/center Paper ID/right address at four rotations; menu input and no unscheduled timer.\n')
+        (output/'result.txt').write_text(f'PASS: {args.resolution}; {frames} captured transition frames at {capture_fps} fps, {dark} black center frames; all test media observed; same window {window} and PID {pid}; compact footer and White Ledger footer at four rotations; countdown colors at both boundaries, menu input and no unscheduled timer.\n')
         print((output/'result.txt').read_text())
     finally:
         if display:
@@ -342,7 +382,11 @@ def visual_test(args):
             player.close()
         os.close(read_fd)
         xvfb.terminate()
-        xvfb.wait(timeout=5)
+        try:
+            xvfb.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            xvfb.kill()
+            xvfb.wait(timeout=5)
         log.close()
 
 

@@ -104,8 +104,8 @@ All configuration is done through `config.json`. Here's what each setting does:
 - Still images fill the media area above a separate footer, including 3840×2160
   UHD and portrait rotation. Different image aspect ratios stretch to fit so
   poster text is not cropped. Videos/GIFs retain their aspect ratio within that
-  area. The footer reserves 56 px at 1080p and 112 px at UHD, with Paper ID on
-  the left and the address on the right; it does not cover media content.
+  area. Time mode reserves a white footer equal to 16% of the shorter display
+  edge. The other modes use a compact footer.
 - Paper ID/address text, countdown, and menu scale with resolution. Configure
   the board's desktop output to 3840×2160 for native UHD; the player uses the
   active output size without changing HDMI modes between items. Native 4K video
@@ -241,9 +241,12 @@ contract](UART_AND_INTEGRATION.txt), and [the handoff](HANDOFF.txt).
 
 ### Playback and countdown
 
-The display uses a white/grey interface with a thin footer: screen number on the
-left, paper ID in the middle, and the local portal address on the right. The
-compact, digits-only session timer is at the top right. In Time mode, the paired remote's **OK** button
+Time mode uses the [White Ledger layout](docs/time-mode-preview.html). Paper ID
+is on the left, the countdown is centered, and the screen number is on the right.
+The local portal address appears as small text over the upper-right corner of
+the media. The countdown has a white background at 5:00 and above, a pale orange
+background from 2:00 to 4:59, and a light red background at 1:59 and below.
+In Time mode, the paired remote's **OK** button
 pauses/resumes the current video. Only a small pause symbol appears at the bottom
 left while paused. For laptop testing, focus the player window and press **Space**
 to trigger the same remote OK action in Time mode; holding Space does not repeat.

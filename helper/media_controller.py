@@ -275,7 +275,7 @@ class Controller:
 
     def move_pointer(self, dx, dy, now, *, recenter=False):
         width, height = logical_size(self.display.size, self.rotation)
-        content_height = max(1, height - footer_height(self.display.size))
+        content_height = max(1, height - footer_height(self.display.size, self.mode == "Time"))
         if recenter or self.pointer_x is None or self.pointer_y is None:
             self.pointer_x, self.pointer_y = width / 2, content_height / 2
         # The receiver reports physical right/down motion. Store logical
@@ -392,12 +392,13 @@ class Controller:
             self.info_state = self.information.page(now, mono, logical_size(self.display.size, self.rotation), hold)
         if self.display.error:
             status = "Media unavailable; retrying"
-        self.display.show(path, self.rotation, menu)
+        time_mode = self.mode == "Time"
+        self.display.show(path, self.rotation, menu, time_mode=time_mode)
         self.display.overlay(deadline=deadline, paper_id=paper, ip=self.ip, status=status,
                              rotation=self.rotation, menu=self.mode == "Menu",
                              pointer=self.pointer_state(now) if self.mode != "Info" else None,
                              screen_number=self.config.get("display", {}).get("screen_number"),
-                             information=self.info_state)
+                             information=self.info_state, time_mode=time_mode)
         upcoming = None
         if self.mode == "Time":
             future = [r for r in self.records if r["start_dt"].timestamp() > now]
@@ -405,9 +406,9 @@ class Controller:
                 upcoming = cache_handler.get_media_path(media_url(min(future, key=lambda r: r["start_dt"])))
         elif self.mode == "Scroll" and self.items:
             upcoming = self.items[self.scroll_index % len(self.items)]["path"]
-        prefetch_key = (str(upcoming), self.rotation, self.display.size, self.revision)
+        prefetch_key = (str(upcoming), self.rotation, self.display.size, self.revision, time_mode)
         if upcoming and prefetch_key != self.last_prefetch:
-            self.display.prefetch(upcoming, self.rotation)
+            self.display.prefetch(upcoming, self.rotation, time_mode=time_mode)
             self.last_prefetch = prefetch_key
 
     def run(self):

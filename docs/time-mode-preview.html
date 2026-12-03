@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Time mode screen previews · ePoster</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --page: #fff;
+      --ink: #252525;
+      --muted: #585858;
+      --line: #d6d6d6;
+      --focus: #444;
+      --sans: "Aptos", "Segoe UI", system-ui, sans-serif;
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      font-family: var(--sans);
+      color: var(--ink);
+      background: var(--page);
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    button, select { font: inherit; }
+    button, select, input { cursor: pointer; }
+    :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+
+    main {
+      width: min(100% - 2.5rem, 86rem);
+      margin-inline: auto;
+      padding-block: clamp(1.25rem, 3vw, 2.5rem) 3rem;
+    }
+
+    .masthead {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: .8rem;
+    }
+    .wordmark { font-weight: 780; letter-spacing: -.04em; }
+    .wordmark::before {
+      content: "";
+      display: inline-block;
+      width: .64em;
+      height: .82em;
+      margin-right: .48em;
+      border: .1em solid currentColor;
+      border-bottom-width: .26em;
+      vertical-align: -.07em;
+    }
+    .dimensions, .poster-kicker, .meta-label, .timer-label { font-family: var(--mono); }
+    .dimensions { color: var(--muted); font-size: .8rem; }
+    h1 {
+      margin: clamp(1.4rem, 3vw, 2.1rem) 0 .6rem;
+      font-family: Georgia, serif;
+      font-size: clamp(2.75rem, 7vw, 5.35rem);
+      font-weight: 400;
+      letter-spacing: -.065em;
+      line-height: .98;
+    }
+    .intro { margin: 0; color: var(--muted); line-height: 1.5; }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: .65rem 1rem;
+      margin-block: 1.45rem 1.25rem;
+      padding-block: .75rem;
+      border-block: 1px solid var(--line);
+    }
+    .toolbar label { font-size: .875rem; font-weight: 650; }
+    .toolbar select, .toolbar button, .close {
+      min-height: 44px;
+      padding: .5rem .8rem;
+      color: var(--ink);
+      background: #fafafa;
+      border: 1px solid #b9b9b9;
+      border-radius: .4rem;
+    }
+    .toolbar select { margin-left: .5rem; }
+    .toolbar button { font-size: .875rem; min-width: 9rem; }
+    .toolbar button:hover, .close:hover { background: #ebebeb; }
+    .sample-toggle {
+      display: inline-flex;
+      min-height: 44px;
+      align-items: center;
+      gap: .4rem;
+      margin-inline-start: auto;
+      cursor: pointer;
+    }
+    .sample-toggle input { width: 1rem; height: 1rem; accent-color: var(--focus); }
+
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 14.25rem), 1fr));
+      gap: 1.75rem 1.15rem;
+    }
+    .concept { min-width: 0; }
+    .stage { container-type: inline-size; }
+    .display {
+      position: relative;
+      display: grid;
+      grid-template-rows: minmax(0, 1fr) auto;
+      aspect-ratio: 9 / 16;
+      overflow: hidden;
+      background: var(--chrome);
+      color: var(--chrome-ink);
+      border: 1px solid var(--edge);
+      border-radius: 1.9cqw;
+    }
+    .bezel {
+      position: absolute;
+      inset: 0 0 auto;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      min-height: 3.2cqw;
+      padding: .3cqw 2.5cqw;
+      background: transparent;
+    }
+    .address { color: #666; font: 1.9cqw/1 var(--mono); white-space: nowrap; }
+    .media {
+      min-height: 0;
+      display: flex;
+      background: #fafafa;
+      color: #102f30;
+      overflow: hidden;
+    }
+    .poster {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      gap: 4cqw;
+      overflow: hidden;
+      padding: 8cqw 6.5cqw 6cqw;
+      background: #e2ecdb;
+    }
+    [data-blank] .poster { visibility: hidden; }
+    .poster-kicker {
+      margin: 0;
+      font-size: 3.2cqw;
+      text-transform: uppercase;
+      letter-spacing: .1em;
+    }
+    .poster-title {
+      margin: 0;
+      font: 400 15cqw/.86 Georgia, serif;
+      letter-spacing: -.075em;
+    }
+    .poster-topic { margin: 0; font-size: 4.2cqw; line-height: 1.25; }
+    .poster-art {
+      flex: 1;
+      min-height: 19cqw;
+      background-color: #143638;
+      background-image:
+        repeating-linear-gradient(90deg, transparent 0 8.8%, #e2ecdb26 9% 9.35%, transparent 9.5% 11%),
+        repeating-linear-gradient(0deg, transparent 0 15%, #e2ecdb26 15.5% 16%, transparent 16.5% 18%),
+        radial-gradient(ellipse at 68% 47%, #ffae68 0%, #e88058 12%, #bd694a 18%, #81644c 24%, #486958 33%, #275153 46%, transparent 70%);
+      border: 1px solid #224547;
+    }
+    .poster-caption {
+      margin: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 2cqw;
+      font: 3.25cqw var(--mono);
+    }
+    .heat-scale {
+      width: 30cqw;
+      height: 1.6cqw;
+      background: linear-gradient(90deg, #285152, #b06d4c, #ffae68);
+    }
+
+    .lower {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      grid-template-areas: "paper time screen";
+      align-items: center;
+      text-align: center;
+      min-height: 16cqw;
+      padding-inline: 4cqw;
+      border-top: 1px solid var(--divider);
+    }
+    .paper { grid-area: paper; text-align: left; }
+    .screen { grid-area: screen; text-align: right; }
+    .clock {
+      grid-area: time;
+      justify-self: center;
+      background: #fff;
+      color: #262626;
+      display: grid;
+      place-items: center;
+      padding: 1.25cqw 1.5cqw;
+      border-bottom: 2px solid var(--underline);
+      min-width: 29cqw;
+    }
+    [data-timer-state="warning"] .clock {
+      background: #ffe2c2;
+      color: #512d16;
+    }
+    [data-timer-state="urgent"] .clock {
+      background: #ff999b;
+      color: #65191d;
+    }
+    .timer-value {
+      font: 750 8.6cqw/1 var(--mono);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -.055em;
+      white-space: nowrap;
+    }
+    .meta-label, .timer-label {
+      display: block;
+      margin-bottom: .55cqw;
+      font-size: 3.2cqw;
+      letter-spacing: .035em;
+    }
+    .meta-label { color: var(--chrome-muted); }
+    .meta-value { display: block; font: 700 5.45cqw/1.15 var(--mono); white-space: nowrap; }
+
+    .white {
+      --chrome: #fff;
+      --chrome-ink: #202020;
+      --chrome-muted: #595959;
+      --edge: #b2b2b2;
+      --divider: #c4c4c4;
+      --underline: #929292;
+    }
+
+    .pearl {
+      --chrome: #f1f1f1;
+      --chrome-ink: #202020;
+      --chrome-muted: #555;
+      --edge: #a9a9a9;
+      --divider: #b6b6b6;
+      --underline: #707070;
+    }
+
+    .silver {
+      --chrome: #cecece;
+      --chrome-ink: #202020;
+      --chrome-muted: #474747;
+      --edge: #909090;
+      --divider: #9f9f9f;
+      --underline: #545454;
+    }
+
+    .slate {
+      --chrome: #595959;
+      --chrome-ink: #fff;
+      --chrome-muted: #f1f1f1;
+      --edge: #777;
+      --divider: #777;
+      --underline: #a3a3a3;
+    }
+
+    .graphite {
+      --chrome: #2d2d2d;
+      --chrome-ink: #fff;
+      --chrome-muted: #dedede;
+      --edge: #2d2d2d;
+      --divider: #737373;
+      --underline: #bdbdbd;
+    }
+
+    .concept-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: .5rem;
+      margin-top: .45rem;
+    }
+    .concept-title h2 { margin: 0; font-size: 1rem; letter-spacing: -.025em; }
+    .enlarge {
+      min-height: 44px;
+      border: 0;
+      padding: .4rem 0 .4rem .35rem;
+      background: transparent;
+      color: var(--focus);
+      font-size: .81rem;
+      font-weight: 670;
+    }
+    .enlarge:hover { text-decoration: underline; }
+    .description { margin: 0; color: var(--muted); font-size: .84rem; line-height: 1.45; }
+
+    dialog {
+      max-width: calc(100% - 2rem);
+      max-height: calc(100% - 2rem);
+      padding: 1rem;
+      color: var(--ink);
+      background: var(--page);
+      border: 1px solid var(--line);
+      border-radius: .65rem;
+    }
+    dialog::backdrop { background: #252525dc; }
+    .dialog-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: .7rem;
+    }
+    .dialog-header h2 { margin: 0; font-size: 1rem; }
+    dialog .stage { width: min(26rem, calc((100dvh - 8rem) * 9 / 16), calc(100vw - 4.3rem)); }
+
+    @media (max-width: 36rem) {
+      .gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4rem .8rem; }
+      .sample-toggle { margin-inline-start: 0; }
+    }
+    @media (max-width: 24rem) {
+      .gallery { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="masthead">
+        <span class="wordmark">ePoster</span>
+        <span class="dimensions">1080 × 1920 portrait</span>
+      </div>
+      <h1>Time mode</h1>
+      <p class="intro">Compare five white and gray options for the Ledger footer.</p>
+    </header>
+
+    <div class="toolbar">
+      <label>Time remaining
+        <select id="preset">
+          <option value="300">05:00 · White</option>
+          <option value="299">04:59 · Orange</option>
+          <option value="120">02:00 · Orange</option>
+          <option value="119">01:59 · Red</option>
+        </select>
+      </label>
+      <button id="countdown" type="button">Run countdown</button>
+      <label class="sample-toggle"><input id="sample" type="checkbox" checked> Show sample poster</label>
+    </div>
+
+    <section class="gallery" aria-label="Ledger color options"></section>
+
+    <dialog aria-labelledby="dialog-title">
+      <div class="dialog-header">
+        <h2 id="dialog-title"></h2>
+        <form method="dialog"><button class="close" autofocus>Close</button></form>
+      </div>
+      <div class="stage"></div>
+    </dialog>
+  </main>
+
+  <template id="concept-template">
+    <article class="concept">
+      <div class="stage">
+        <div class="display">
+          <div class="bezel"><span class="address">http://192.0.2.24</span></div>
+          <div class="media">
+            <div class="poster">
+              <p class="poster-kicker">Urban climate research</p>
+              <p class="poster-title">After<br>the heat</p>
+              <p class="poster-topic">Mapping warmer nights across the city</p>
+              <div class="poster-art" aria-hidden="true"></div>
+              <p class="poster-caption">Sample heat map <span class="heat-scale" aria-hidden="true"></span></p>
+            </div>
+          </div>
+          <div class="lower">
+            <div class="meta paper"><span class="meta-label">Paper ID</span><strong class="meta-value">01242</strong></div>
+            <div class="clock"><span class="timer-label">Time left</span><strong class="timer-value">05:00</strong></div>
+            <div class="meta screen"><span class="meta-label">Screen no.</span><strong class="meta-value">07</strong></div>
+          </div>
+        </div>
+      </div>
+      <div class="concept-title">
+        <h2></h2>
+        <button class="enlarge" type="button">Enlarge</button>
+      </div>
+      <p class="description"></p>
+    </article>
+  </template>
+
+  <script>
+    const palettes = [
+      { style: "white", name: "White", description: "White footer with a soft gray underline." },
+      { style: "pearl", name: "Pearl", description: "The lightest gray footer, with a darker gray underline." },
+      { style: "silver", name: "Silver", description: "Mid-light gray footer with a dark gray underline." },
+      { style: "slate", name: "Slate", description: "Medium-dark gray footer with white IDs." },
+      { style: "graphite", name: "Graphite", description: "The darkest gray footer with a light gray underline." }
+    ];
+
+    const gallery = document.querySelector(".gallery");
+    const template = document.querySelector("#concept-template");
+    const dialog = document.querySelector("dialog");
+    const dialogStage = dialog.querySelector(".stage");
+    const preset = document.querySelector("#preset");
+    const countdown = document.querySelector("#countdown");
+
+    let remaining = Number(preset.value);
+    let deadline = null;
+    let timerId = null;
+
+    for (const palette of palettes) {
+      const concept = template.content.firstElementChild.cloneNode(true);
+      const display = concept.querySelector(".display");
+      display.classList.add(palette.style);
+      concept.querySelector("h2").textContent = palette.name;
+      concept.querySelector(".description").textContent = palette.description;
+
+      const enlarge = concept.querySelector(".enlarge");
+      enlarge.setAttribute("aria-label", "Enlarge " + palette.name);
+      enlarge.addEventListener("click", () => {
+        dialog.querySelector("h2").textContent = palette.name;
+        dialogStage.replaceChildren(display.cloneNode(true));
+        dialog.showModal();
+      });
+      gallery.append(concept);
+    }
+
+    dialog.addEventListener("close", () => dialogStage.replaceChildren());
+    document.querySelector("#sample").addEventListener("change", event => {
+      document.body.toggleAttribute("data-blank", !event.currentTarget.checked);
+    });
+
+    function renderTimer() {
+      const mins = String(Math.floor(remaining / 60)).padStart(2, "0");
+      const secs = String(remaining % 60).padStart(2, "0");
+      document.body.dataset.timerState = remaining < 120 ? "urgent" : remaining < 300 ? "warning" : "standard";
+      for (const value of document.querySelectorAll(".timer-value")) {
+        value.textContent = mins + ":" + secs;
+      }
+      if (deadline !== null) {
+        countdown.textContent = "Pause countdown";
+      } else {
+        countdown.textContent = remaining === 0 ? "Restart countdown" : "Run countdown";
+      }
+    }
+
+    function stopTimer() {
+      clearInterval(timerId);
+      deadline = null;
+    }
+
+    function tick() {
+      remaining = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
+      if (remaining === 0) stopTimer();
+      renderTimer();
+    }
+
+    preset.addEventListener("change", () => {
+      stopTimer();
+      remaining = Number(preset.value);
+      renderTimer();
+    });
+
+    countdown.addEventListener("click", () => {
+      if (deadline === null) {
+        if (remaining === 0) remaining = Number(preset.value);
+        deadline = performance.now() + remaining * 1000;
+        timerId = setInterval(tick, 200);
+      } else {
+        tick();
+        stopTimer();
+      }
+      renderTimer();
+    });
+
+    renderTimer();
+  </script>
+</body>
+</html>

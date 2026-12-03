@@ -38,8 +38,9 @@ local function render()
         local px, py = position(x, y)
         return string.format('\\rDefault\\fscx100\\fscy100\\an%d\\pos(%.2f,%.2f)\\frz%d\\bord0\\shad0\\alpha&H%02X&', alignment or 7, px, py, -rotation, fade)
     end
-    local function text(x, y, value, size, color, alignment, bold, font)
-        lines[#lines+1] = '{' .. tags(x,y,alignment) .. '\\fn' .. (font or 'DejaVu Sans') .. '\\b' .. (bold and '1' or '0') .. '\\fs' .. size .. '\\1c&H' .. color .. '&}' .. escape(value)
+    local function text(x, y, value, size, color, alignment, bold, font, spacing)
+        local tracking = spacing and ('\\fsp' .. spacing) or ''
+        lines[#lines+1] = '{' .. tags(x,y,alignment) .. '\\fn' .. (font or 'DejaVu Sans') .. '\\b' .. (bold and '1' or '0') .. '\\fs' .. size .. tracking .. '\\1c&H' .. color .. '&}' .. escape(value)
     end
     local function box(x, y, width, height, color, alpha, radius)
         local r = radius or 0
@@ -59,7 +60,8 @@ local function render()
         end
         return table.concat(chars)
     end
-    local footer_height = math.floor(48*scale + .5)
+    local unit = math.min(w,h)
+    local footer_height = math.floor((state.time_mode and .16*unit or 48*scale) + .5)
     if state.information and board_visible then
         local page_fade = 0
         if board_started then
@@ -178,38 +180,90 @@ local function render()
         text(gutter,meta_y,fit(info.notice,available*.60,meta_size),meta_size,muted,4)
         text(lw-gutter,meta_y,info.label,meta_size,muted,6)
     end
-    -- Thin, fixed footer: screen at left, paper in the center, access URL at right.
-    local center_y = lh-footer_height/2
-    box(0,lh-footer_height,lw,footer_height,'FAFAFA','00')
-    if not state.information then
-        box(0,lh-footer_height,lw,math.max(1,math.floor(scale)),'DAD8D4','00')
-    end
-    local padding = 32*scale
-    local paper = state.information and 'Session directory' or ('Paper ID  ' .. (state.paper_id or ''))
-    if not state.paper_id and state.footer_left then paper=state.footer_left end
-    local address = state.access_url or state.footer_right or ''
-    local screen = 'Screen no.  ' .. (state.screen_number or '—')
-    local function footer_text(x,value,alignment,width,preferred)
-        if state.information then
-            local size = math.min(preferred*scale, width/math.max(1,#value)/.66)
-            text(x,center_y,value,size,'3B3630',alignment,true)
-            return
+    if state.time_mode then
+        -- White Ledger from docs/time-mode-preview.html, scaled to the short edge.
+        local mono = 'Liberation Mono'
+        local y = lh-footer_height
+        local cy = y+footer_height/2
+        local padding = unit*.04
+        local divider = math.max(1, math.floor(unit/1080+.5))
+        local underline = 2*divider
+        local label_size, id_size, timer_size = unit*.032, unit*.0545, unit*.086
+        local gap = unit*.0055
+        local label_height = label_size*1.15
+        local value = deadline and string.format('%02d:%02d', math.floor(left/60), left%60)
+        local clock_width = math.floor(math.max(unit*.29, #(value or '')*timer_size*.545+unit*.03)+.5)
+        local id_width = (lw-clock_width)/2-2*padding
+        local address = state.access_url or state.footer_right or ''
+        local paper = state.paper_id
+        local screen = tostring(state.screen_number or '—')
+        if screen:match('^%d$') then screen = '0' .. screen end
+
+        box(0,y,lw,footer_height,'FFFFFF','00')
+        box(0,y,lw,divider,'C4C4C4','00')
+        text(lw-unit*.025,unit*.016,address,unit*.019,'666666',6,false,mono)
+
+        local id_height = id_size*1.15
+        local function id(x, alignment, label, identifier)
+            local size = math.max(label_size, math.min(id_size, id_width/math.max(1,#identifier)/.66))
+            text(x,cy-(id_height+gap)/2,label,label_size,'595959',alignment,false,mono)
+            text(x,cy+(label_height+gap)/2,fit(identifier,id_width,size),
+                 size,'202020',alignment,true,mono)
         end
-        local size = math.min(preferred*scale, width/math.max(1,#tostring(value))/.62)
-        size = math.max(12*scale,size)
-        text(x,center_y,fit(value,width,size),size,'3B3630',alignment,true,'DejaVu Sans')
-    end
-    footer_text(padding,screen,4,lw*.29,state.information and 19 or 24)
-    footer_text(lw/2,paper,5,lw*.34,state.information and 19 or 26)
-    footer_text(lw-padding,address,6,lw*.29-padding,state.information and 15 or 20)
-    -- Session timer stays live at the top right even while mpv is paused.
-    if deadline then
-        local value = string.format('%02d:%02d', math.floor(left/60), left%60)
-        local tw, th = math.max(96, #value*19)*scale, 36*scale
-        local tx, ty = lw-tw-8*scale, 8*scale
-        box(tx,ty,tw,th,'D6D2CC','00',2*scale)
-        box(tx+1,ty+1,tw-2,th-2,'FFFFFF','00',2*scale)
-        text(tx+tw/2,ty+th/2,value,28*scale,'403930',5)
+        id(padding,4,'Paper ID',paper and paper ~= '' and tostring(paper) or '—')
+        id(lw-padding,6,'Screen no.',screen)
+
+        if value then
+            local fill, ink = 'FFFFFF', '262626'
+            if left < 120 then
+                fill, ink = '9B99FF', '1D1965'
+            elseif left < 300 then
+                fill, ink = 'C2E2FF', '162D51'
+            end
+            local height = math.floor(label_height+gap+timer_size+unit*.025+.5)+underline
+            local tx = math.floor((lw-clock_width)/2)
+            local ty = math.floor(cy-height/2)
+            local label_y = ty+unit*.0125+label_height/2
+            local timer_y = ty+unit*.0125+label_height+gap+timer_size/2
+            box(tx,ty,clock_width,height,fill,'00')
+            box(tx,ty+height-underline,clock_width,underline,'929292','00')
+            text(lw/2,label_y,'Time left',label_size,ink,5,false,mono)
+            text(lw/2,timer_y,value,timer_size,ink,5,true,mono,-timer_size*.055)
+        end
+    else
+        -- Thin, fixed footer: screen at left, paper in the center, access URL at right.
+        local center_y = lh-footer_height/2
+        box(0,lh-footer_height,lw,footer_height,'FAFAFA','00')
+        if not state.information then
+            box(0,lh-footer_height,lw,math.max(1,math.floor(scale)),'DAD8D4','00')
+        end
+        local padding = 32*scale
+        local paper = state.information and 'Session directory' or ('Paper ID  ' .. (state.paper_id or ''))
+        if not state.paper_id and state.footer_left then paper=state.footer_left end
+        local address = state.access_url or state.footer_right or ''
+        local screen = 'Screen no.  ' .. (state.screen_number or '—')
+        local function footer_text(x,value,alignment,width,preferred)
+            if state.information then
+                local size = math.min(preferred*scale, width/math.max(1,#value)/.66)
+                text(x,center_y,value,size,'3B3630',alignment,true)
+                return
+            end
+            local size = math.min(preferred*scale, width/math.max(1,#tostring(value))/.62)
+            size = math.max(12*scale,size)
+            text(x,center_y,fit(value,width,size),size,'3B3630',alignment,true,'DejaVu Sans')
+        end
+        footer_text(padding,screen,4,lw*.29,state.information and 19 or 24)
+        footer_text(lw/2,paper,5,lw*.34,state.information and 19 or 26)
+        footer_text(lw-padding,address,6,lw*.29-padding,state.information and 15 or 20)
+        -- Session timer stays live at the top right even while mpv is paused.
+        if deadline then
+            local value = string.format('%02d:%02d', math.floor(left/60), left%60)
+            local tw, th = math.max(96, #value*19)*scale, 36*scale
+            local tx, ty = lw-tw-8*scale, 8*scale
+            box(tx,ty,tw,th,'D6D2CC','00',2*scale)
+            box(tx+1,ty+1,tw-2,th-2,'FFFFFF','00',2*scale)
+            text(tx+tw/2,ty+th/2,value,28*scale,'403930',5)
+        end
     end
     -- Status only: no click target or on-screen playback button.
     if state.paused and not state.information then

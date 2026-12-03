@@ -57,21 +57,23 @@ def overlay_scale(size):
     return max(0.75, min(size)/1080)
 
 
-def footer_height(size):
+def footer_height(size, time_mode=False):
+    if time_mode:
+        return round(.16*min(size))
     return round(48*overlay_scale(size))
 
 
-def media_size(size, rotation):
+def media_size(size, rotation, time_mode=False):
     w, h = logical_size(size, rotation)
-    return w, max(1, h-footer_height(size))
+    return w, max(1, h-footer_height(size, time_mode))
 
 
-def media_margins(size, rotation, menu=False):
+def media_margins(size, rotation, menu=False, time_mode=False):
     margins = dict.fromkeys(("left", "right", "top", "bottom"), 0.0)
     if not menu:
         side = {0: "bottom", 90: "left", 180: "top", 270: "right"}[rotation % 360]
         extent = size[0] if rotation % 180 else size[1]
-        margins[side] = footer_height(size)/extent
+        margins[side] = footer_height(size, time_mode)/extent
     return margins
 
 
@@ -222,11 +224,11 @@ class PreparedImages:
         return output
 
 
-def uncover_overlays(image, rotation):
+def uncover_overlays(image, rotation, time_mode=False, *, layout_changing=False):
     """Bitmap holds sit above ASS; leave the live timer and footer uncovered."""
     image = image.convert("RGBA")
     w, h = image.size
-    strip = footer_height(image.size)
+    strip = footer_height(image.size, time_mode or layout_changing)
     bounds = {0: (0, h-strip, w-1, h-1),
               90: (0, 0, strip-1, h-1),
               180: (0, 0, w-1, strip-1),
@@ -234,8 +236,12 @@ def uncover_overlays(image, rotation):
     image.putalpha(255)
     # Clear the physical footer directly, avoiding a rotated mask and another
     # full-screen RGBA copy. Zero RGB also keeps transparent pixels premultiplied.
-    ImageDraw.Draw(image).rectangle(bounds, fill=(0, 0, 0, 0))
-    # The countdown now sits at the logical top-right; keep it live during holds.
+    draw = ImageDraw.Draw(image)
+    draw.rectangle(bounds, fill=(0, 0, 0, 0))
+    if time_mode and not layout_changing:
+        return image
+
+    # The other layouts can show a timer at the logical top-right.
     lw, lh = logical_size((w, h), rotation)
     scale = overlay_scale((w, h))
     # Allow longer hour-scale countdowns without retaining old timer pixels.
@@ -244,7 +250,7 @@ def uncover_overlays(image, rotation):
              90: (w-y, x, w-1, h-1),
              180: (0, h-y, w-x, h-1),
              270: (0, 0, y, h-x)}[rotation % 360]
-    ImageDraw.Draw(image).rectangle(timer, fill=(0, 0, 0, 0))
+    draw.rectangle(timer, fill=(0, 0, 0, 0))
     return image
 
 
@@ -276,21 +282,22 @@ class Display:
         dims = self.player.properties.get("osd-dimensions") or {}
         return (int(dims.get("w") or 1920), int(dims.get("h") or 1080))
 
-    def show(self, path, rotation=0, menu=None):
+    def show(self, path, rotation=0, menu=None, *, time_mode=False):
         path = Path(path) if path else None
         try:
             stat = path.stat() if path else None
             stamp = (stat.st_mtime_ns, stat.st_size) if stat else None
         except OSError:
             stamp = None
-        key = (str(path), stamp, rotation, self.size, menu["key"] if menu else None)
+        size = self.size
+        key = (str(path), stamp, rotation, size, menu["key"] if menu else None, time_mode)
         with self.lock:
             if key == self.requested and (not self.error or time.monotonic() < self.retry_at):
                 return
             self.requested = key
             if self.shown is None or key[:3] != self.shown[:3]:
                 self.paused = False
-            self.pending = (key, path, rotation, self.size, menu)
+            self.pending = (key, path, rotation, size, menu)
             self.error = None
         # Stop outgoing audio immediately, but let the video output finish any
         # pending loop/seek before the worker captures its transition frame.
@@ -298,21 +305,22 @@ class Display:
             self.player.command("set_property", "mute", True)
         self.wake.set()
 
-    def prefetch(self, path, rotation=0):
+    def prefetch(self, path, rotation=0, *, time_mode=False):
         if path and not is_video_file(path) and not is_animated_gif(path):
             with self.lock:
-                self.preload = (Path(path), media_size(self.size, rotation))
+                self.preload = (Path(path), media_size(self.size, rotation, time_mode))
             self.wake.set()
 
     def overlay(self, deadline=None, paper_id=None, ip="", status="", rotation=0, menu=False,
-                pointer=None, screen_number=None, information=None):
+                pointer=None, screen_number=None, information=None, *, time_mode=False):
         state = {"deadline": deadline, "rotation": rotation, "status": status,
                  "footer_left": f"Paper ID: {paper_id}" if paper_id is not None else "",
                  "footer_right": ip, "pointer": pointer,
                  "paper_id": str(paper_id) if paper_id is not None else "",
                  "screen_number": str(screen_number) if screen_number is not None else "—",
                  "access_url": f"http://{ip}" if ip else "",
-                 "paused": self.paused and information is None, "information": information}
+                 "paused": self.paused and information is None, "information": information,
+                 "time_mode": time_mode}
         if state != self.overlay_state:
             self.player.set_overlay(**state)
             self.overlay_state = state
@@ -339,21 +347,22 @@ class Display:
                 if self.shown == self.requested:
                     self.player.command("set_property", "pause", False)
 
-    def _set_viewport(self, size, rotation, menu=False):
-        key = (size, rotation, menu)
+    def _set_viewport(self, size, rotation, menu=False, time_mode=False):
+        key = (size, rotation, menu, time_mode)
         if key != self.viewport:
-            for side, ratio in media_margins(size, rotation, menu).items():
+            for side, ratio in media_margins(*key).items():
                 self.player.command("set_property", f"video-margin-ratio-{side}", ratio)
             self.viewport = key
 
-    def _hold_frame(self, rotation):
+    def _hold_frame(self, rotation, time_mode):
         if self.shown is None or self.player.headless:
             return False
         snapshot = self.directory / "hold.png"
         try:
             self.player.command("screenshot-to-file", str(snapshot), "window", timeout=2)
             with Image.open(snapshot) as frame:
-                with uncover_overlays(frame, rotation) as hold:
+                with uncover_overlays(frame, rotation, time_mode,
+                                      layout_changing=self.shown[-1] != time_mode) as hold:
                     self.player.bitmap(hold)
             return True
         except (PlayerError, OSError, ValueError) as error:
@@ -373,6 +382,7 @@ class Display:
                     preload, self.preload = self.preload, None
             if job:
                 key, path, rotation, size, menu = job
+                time_mode = key[-1]
                 held = False
                 try:
                     if menu:
@@ -383,14 +393,14 @@ class Display:
                         else:
                             render_menu(menu["items"], menu["offset"], menu["selected"], logical_size(size, rotation)).save(prepared, compress_level=1)
                     else:
-                        prepared = self.prepared.prepare(path, media_size(size, rotation))
+                        prepared = self.prepared.prepare(path, media_size(size, rotation, time_mode))
                     with self.lock:
                         if key != self.requested:
                             continue
-                    held = self._hold_frame(rotation)
+                    held = self._hold_frame(rotation, time_mode)
                     # Pause the outgoing clip before its replacement can load.
                     self.player.command("set_property", "pause", True)
-                    self._set_viewport(size, rotation, bool(menu))
+                    self._set_viewport(size, rotation, bool(menu), time_mode)
                     self.player.load(prepared, rotation, start_paused=True)
                     # Expose the decoded first frame before advancing the clip.
                     if held:
@@ -411,8 +421,8 @@ class Display:
                     LOG.error("Display failed: %s", error)
                     if self.player.alive:
                         try:
-                            self._set_viewport(size, rotation)
-                            content_size = media_size(size, rotation)
+                            self._set_viewport(size, rotation, time_mode=time_mode)
+                            content_size = media_size(size, rotation, time_mode)
                             fallback = self.directory / f"unavailable-{content_size[0]}x{content_size[1]}.png"
                             if not fallback.exists():
                                 Image.new("RGB", content_size, (25, 30, 32)).save(fallback)
