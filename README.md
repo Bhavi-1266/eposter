@@ -213,7 +213,7 @@ Pausing video leaves the countdown running. An adjacent slot starts unpaused
 even when it uses the same file.
 
 Time mode uses a white footer with three inline label and value pairs. Paper ID
-is on the left, Time left is centered, and Screen number is on the right. The
+is on the left, Time left is centered, and `Screen NO :` is on the right. The
 local portal address appears in the upper-right corner of the media. The
 countdown background is white at 5:00 and above, pale orange at 2:00–4:59, and
 light red below 2:00. While a video is paused, a small pause symbol appears at

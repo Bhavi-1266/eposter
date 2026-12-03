@@ -187,7 +187,8 @@ local function render()
         local padding = unit*.04
         local divider = math.max(1, math.floor(unit/1080+.5))
         local underline = 2*divider
-        local label_size, id_size, timer_size = unit*.019, unit*.024525, unit*.0387
+        local label_size, id_label_size = unit*.019, unit*.024525
+        local id_size, timer_size = unit*.032, unit*.0387
         local timer_label = 'Time left: '
         local value = deadline and string.format('%02d:%02d', math.floor(left/60), left%60)
         local clock_text_width = (#timer_label*label_size+#(value or '')*timer_size)*.6
@@ -209,13 +210,13 @@ local function render()
                              '{' .. suffix .. '}' .. escape(value)
         end
         local function id(x, alignment, label, identifier)
-            local size = math.max(unit*.016, math.min(id_size, id_width/(#label+#identifier)/.61))
-            local available = id_width-#label*size*.6
+            local available = id_width-#label*id_label_size*.6
+            local size = math.max(unit*.016, math.min(id_size, available/(math.max(1,#identifier)*.61)))
             local value = #identifier*size*.6 <= available and identifier or fit(identifier,available,size)
-            inline(x,alignment,label,value,size,'202020',size,'595959')
+            inline(x,alignment,label,value,size,'202020',id_label_size,'595959')
         end
         id(padding,4,'Paper ID: ',paper and paper ~= '' and tostring(paper) or '—')
-        id(lw-padding,6,'Screen number: ',screen)
+        id(lw-padding,6,'Screen NO : ',screen)
 
         if value then
             local fill, ink = 'FFFFFF', '262626'
