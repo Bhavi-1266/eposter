@@ -38,9 +38,8 @@ local function render()
         local px, py = position(x, y)
         return string.format('\\rDefault\\fscx100\\fscy100\\an%d\\pos(%.2f,%.2f)\\frz%d\\bord0\\shad0\\alpha&H%02X&', alignment or 7, px, py, -rotation, fade)
     end
-    local function text(x, y, value, size, color, alignment, bold, font, spacing)
-        local tracking = spacing and ('\\fsp' .. spacing) or ''
-        lines[#lines+1] = '{' .. tags(x,y,alignment) .. '\\fn' .. (font or 'DejaVu Sans') .. '\\b' .. (bold and '1' or '0') .. '\\fs' .. size .. tracking .. '\\1c&H' .. color .. '&}' .. escape(value)
+    local function text(x, y, value, size, color, alignment, bold, font)
+        lines[#lines+1] = '{' .. tags(x,y,alignment) .. '\\fn' .. (font or 'DejaVu Sans') .. '\\b' .. (bold and '1' or '0') .. '\\fs' .. size .. '\\1c&H' .. color .. '&}' .. escape(value)
     end
     local function box(x, y, width, height, color, alpha, radius)
         local r = radius or 0
@@ -188,12 +187,11 @@ local function render()
         local padding = unit*.04
         local divider = math.max(1, math.floor(unit/1080+.5))
         local underline = 2*divider
-        local type_unit = unit*.45
-        local label_size, id_size, timer_size = type_unit*.032, type_unit*.0545, type_unit*.086
-        local gap = type_unit*.0055
-        local label_height = label_size*1.15
+        local label_size, id_size, timer_size = unit*.019, unit*.024525, unit*.0387
+        local timer_label = 'Time left: '
         local value = deadline and string.format('%02d:%02d', math.floor(left/60), left%60)
-        local clock_width = math.floor(math.max(unit*.29, #(value or '')*timer_size*.545+unit*.03)+.5)
+        local clock_text_width = (#timer_label*label_size+#(value or '')*timer_size)*.6
+        local clock_width = math.floor(math.max(unit*.29, clock_text_width+unit*.03)+.5)
         local id_width = (lw-clock_width)/2-2*padding
         local address = state.access_url or state.footer_right or ''
         local paper = state.paper_id
@@ -204,15 +202,20 @@ local function render()
         box(0,y,lw,divider,'C4C4C4','00')
         text(lw-unit*.025,unit*.016,address,unit*.019,'666666',6,false,mono)
 
-        local id_height = id_size*1.15
-        local function id(x, alignment, label, identifier)
-            local size = math.max(label_size, math.min(id_size, id_width/math.max(1,#identifier)/.66))
-            text(x,cy-(id_height+gap)/2,label,label_size,'595959',alignment,false,mono)
-            text(x,cy+(label_height+gap)/2,fit(identifier,id_width,size),
-                 size,'202020',alignment,true,mono)
+        local function inline(x, alignment, label, value, size, ink, prefix_size, prefix_ink)
+            local prefix = string.format('\\fn%s\\b0\\fs%.3f\\1c&H%s&', mono, prefix_size, prefix_ink)
+            local suffix = string.format('\\b1\\fs%.3f\\1c&H%s&', size, ink)
+            lines[#lines+1] = '{' .. tags(x,cy,alignment) .. prefix .. '}' .. escape(label) ..
+                             '{' .. suffix .. '}' .. escape(value)
         end
-        id(padding,4,'Paper ID',paper and paper ~= '' and tostring(paper) or '—')
-        id(lw-padding,6,'Screen no.',screen)
+        local function id(x, alignment, label, identifier)
+            local size = math.max(unit*.016, math.min(id_size, id_width/(#label+#identifier)/.61))
+            local available = id_width-#label*size*.6
+            local value = #identifier*size*.6 <= available and identifier or fit(identifier,available,size)
+            inline(x,alignment,label,value,size,'202020',size,'595959')
+        end
+        id(padding,4,'Paper ID: ',paper and paper ~= '' and tostring(paper) or '—')
+        id(lw-padding,6,'Screen number: ',screen)
 
         if value then
             local fill, ink = 'FFFFFF', '262626'
@@ -221,17 +224,13 @@ local function render()
             elseif left < 300 then
                 fill, ink = 'C2E2FF', '162D51'
             end
-            local timer_padding = math.max(0, math.min(type_unit*.0125,
-                (footer_height-divider-underline-label_height-gap-timer_size)/2))
-            local height = math.floor(label_height+gap+timer_size+2*timer_padding+.5)+underline
+            local inset = math.max(divider, math.floor(unit*.002+.5))
+            local height = footer_height-2*inset
             local tx = math.floor((lw-clock_width)/2)
-            local ty = math.max(y+divider, math.floor(cy-height/2))
-            local label_y = ty+timer_padding+label_height/2
-            local timer_y = ty+timer_padding+label_height+gap+timer_size/2
+            local ty = y+inset
             box(tx,ty,clock_width,height,fill,'00')
             box(tx,ty+height-underline,clock_width,underline,'929292','00')
-            text(lw/2,label_y,'Time left',label_size,ink,5,false,mono)
-            text(lw/2,timer_y,value,timer_size,ink,5,true,mono,-timer_size*.055)
+            inline(lw/2,5,timer_label,value,timer_size,ink,label_size,ink)
         end
     else
         -- Thin, fixed footer: screen at left, paper in the center, access URL at right.

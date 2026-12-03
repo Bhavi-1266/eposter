@@ -348,13 +348,19 @@ def visual_test(args):
                 with Image.open(filename) as snapshot:
                     logical = snapshot.rotate(rotation, expand=True).convert('RGB')
                 w, h = logical.size
-                sample = logical.getpixel((w//2+round(.12*unit), h-strip//2))
+                sample = logical.getpixel((w//2+round(.135*unit), h-strip//2))
                 assert max(abs(a-b) for a,b in zip(sample,color)) < 4, (rotation, remaining, sample)
                 assert logical.getpixel((w//4,h-strip+3)) == (255,255,255)
                 assert max(abs(a-b) for a,b in zip(logical.getpixel((w-3,2)),(180,40,50))) < 8
                 footer = logical.crop((0,h-strip,w,h))
-                assert color_mask(footer.crop((0,0,w//4,strip)), (32,32,32)).getbbox()
-                assert color_mask(footer.crop((w*3//4,0,w,strip)), (32,32,32)).getbbox()
+                for area in ((0,0,w//3,strip), (w*2//3,0,w,strip)):
+                    side = footer.crop(area)
+                    identifier = color_mask(side, (32,32,32)).getbbox()
+                    assert identifier and identifier[0] > 2, (rotation, identifier)
+                    label_area = side.crop((0,0,identifier[0]-2,strip))
+                    label = color_mask(label_area, (89,89,89)).getbbox()
+                    assert label, (rotation, identifier)
+                    assert max(label[1], identifier[1]) < min(label[3], identifier[3]), 'ID must be inline'
                 url = logical.crop((w-round(.3*unit),0,w,round(.05*unit)))
                 assert color_mask(url, (102,102,102)).getbbox(), 'Missing quiet URL'
 

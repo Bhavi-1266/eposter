@@ -212,11 +212,12 @@ within the slot, and long clips yield to the next slot at the deadline.
 Pausing video leaves the countdown running. An adjacent slot starts unpaused
 even when it uses the same file.
 
-Time mode uses a white footer with paper ID on the left, countdown in the
-center, and screen number on the right. The local portal address appears in the
-upper-right corner of the media. The countdown background is white at 5:00 and
-above, pale orange at 2:00–4:59, and light red below 2:00. While a video is
-paused, a small pause symbol appears at the bottom left. [Time mode preview](docs/time-mode-preview.html)
+Time mode uses a white footer with three inline label and value pairs. Paper ID
+is on the left, Time left is centered, and Screen number is on the right. The
+local portal address appears in the upper-right corner of the media. The
+countdown background is white at 5:00 and above, pale orange at 2:00–4:59, and
+light red below 2:00. While a video is paused, a small pause symbol appears at
+the bottom left. [Time mode preview](docs/time-mode-preview.html)
 
 Info mode groups sessions by screen and orders sessions by start time. It shows
 the title, author, paper ID, and GMT+5:30 time range. Sessions outside the header
