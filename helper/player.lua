@@ -60,7 +60,7 @@ local function render()
         return table.concat(chars)
     end
     local unit = math.min(w,h)
-    local footer_height = math.floor((state.time_mode and .072*unit or 48*scale) + .5)
+    local footer_height = math.floor((state.time_mode and .05535*unit or 48*scale) + .5)
     if state.information and board_visible then
         local page_fade = 0
         if board_started then
@@ -220,12 +220,12 @@ local function render()
 
         if value then
             local fill, ink = 'FFFFFF', '262626'
-            if left < 120 then
+            if left < 60 then
                 fill, ink = '9B99FF', '1D1965'
-            elseif left < 300 then
+            elseif left < 150 then
                 fill, ink = 'C2E2FF', '162D51'
             end
-            local inset = math.max(divider, math.floor(unit*.002+.5))
+            local inset = math.max(divider, math.floor(unit*.001+.5))
             local height = footer_height-2*inset
             local tx = math.floor((lw-clock_width)/2)
             local ty = y+inset

@@ -327,8 +327,8 @@ def visual_test(args):
             dimensions = player.command('get_property', 'osd-dimensions')
             side = {0: 'mb', 90: 'ml', 180: 'mt', 270: 'mr'}[rotation]
             assert abs(dimensions[side]-strip) <= 1, (rotation, dimensions)
-            for remaining, color in ((300, (255,255,255)), (299, (255,226,194)),
-                                     (120, (255,226,194)), (119, (255,153,155))):
+            for remaining, color in ((150, (255,255,255)), (149, (255,226,194)),
+                                     (60, (255,226,194)), (59, (255,153,155))):
                 filename = output/f'white-ledger-{rotation}-{remaining}.png'
                 for _ in range(4):
                     now = int(time.time())

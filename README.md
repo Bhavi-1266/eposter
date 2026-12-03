@@ -215,8 +215,8 @@ even when it uses the same file.
 Time mode uses a white footer with three inline label and value pairs. Paper ID
 is on the left, Time left is centered, and `Screen NO :` is on the right. The
 local portal address appears in the upper-right corner of the media. The
-countdown background is white at 5:00 and above, pale orange at 2:00–4:59, and
-light red below 2:00. While a video is paused, a small pause symbol appears at
+countdown background is white at 2:30 and above, pale orange at 1:00–2:29, and
+light red below 1:00. While a video is paused, a small pause symbol appears at
 the bottom left. [Time mode preview](docs/time-mode-preview.html)
 
 Info mode groups sessions by screen and orders sessions by start time. It shows
@@ -229,7 +229,7 @@ timestamps reflect the last saved feed change.
 ### Rendering and transitions
 
 Stills stretch to fit the media area above the footer. Videos and animated GIFs
-keep their aspect ratio. Time mode reserves a footer equal to 7.2% of the shorter
+keep their aspect ratio. Time mode reserves about 5.5% of the shorter
 display edge. The other playback layouts use a compact footer, and Info renders
 its directory in the same mpv window. Rotation applies to the media, overlays,
 and pointer. Set the desktop output to 3840×2160 for native UHD. The player
