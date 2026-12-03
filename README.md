@@ -213,10 +213,10 @@ even when it uses the same file.
 
 Time mode uses a white footer with three inline label and value pairs. Paper ID
 is on the left, Time left is centered, and `Screen NO :` is on the right. The
-local portal address appears in the upper-right corner of the media. The
-countdown background is white at 2:30 and above, pale orange at 1:00–2:29, and
-light red below 1:00. While a video is paused, a small pause symbol appears at
-the bottom left. [Time mode preview](docs/time-mode-preview.html)
+local portal address appears in the upper-right corner, including on the
+screensaver. The countdown background is white at 2:30 and above, pale orange
+at 1:00–2:29, and light red below 1:00. While a video is paused, a small pause
+symbol appears at the bottom left. [Time mode preview](docs/time-mode-preview.html)
 
 Info mode groups sessions by screen and orders sessions by start time. It shows
 the title, author, paper ID, and GMT+5:30 time range. Sessions outside the header

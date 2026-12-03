@@ -376,6 +376,8 @@ def visual_test(args):
         for point, expected in (((w-2,2), (180,40,50)), ((w//2,h//2), (180,40,50)),
                                 ((w//2,h-2), (20,180,60))):
             assert max(abs(a-b) for a,b in zip(logical.getpixel(point), expected)) < 8, point
+        address = logical.crop((w-round(.4*unit),0,w,round(.06*unit)))
+        assert color_mask(address, (48,48,48)).getbbox(), 'Missing screensaver URL'
 
         menu={'key':(1,0,0),'items':[{'path':first,'paper_id':42},{'path':video,'paper_id':43}], 'offset':0,'selected':0}
         display.overlay(ip='192.0.2.10',rotation=0,menu=True)

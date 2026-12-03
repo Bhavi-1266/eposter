@@ -38,8 +38,11 @@ local function render()
         local px, py = position(x, y)
         return string.format('\\rDefault\\fscx100\\fscy100\\an%d\\pos(%.2f,%.2f)\\frz%d\\bord0\\shad0\\alpha&H%02X&', alignment or 7, px, py, -rotation, fade)
     end
-    local function text(x, y, value, size, color, alignment, bold, font)
-        lines[#lines+1] = '{' .. tags(x,y,alignment) .. '\\fn' .. (font or 'DejaVu Sans') .. '\\b' .. (bold and '1' or '0') .. '\\fs' .. size .. '\\1c&H' .. color .. '&}' .. escape(value)
+    local function text(x, y, value, size, color, alignment, bold, font, white_outline)
+        local stroke = white_outline and string.format('\\bord%.2f\\3c&HFFFFFF&', white_outline) or ''
+        lines[#lines+1] = '{' .. tags(x,y,alignment) .. '\\fn' .. (font or 'DejaVu Sans') ..
+                         '\\b' .. (bold and '1' or '0') .. '\\fs' .. size ..
+                         '\\1c&H' .. color .. '&' .. stroke .. '}' .. escape(value)
     end
     local function box(x, y, width, height, color, alpha, radius)
         local r = radius or 0
@@ -179,7 +182,11 @@ local function render()
         text(gutter,meta_y,fit(info.notice,available*.60,meta_size),meta_size,muted,4)
         text(lw-gutter,meta_y,info.label,meta_size,muted,6)
     end
-    if state.time_mode and not state.screensaver then
+    if state.screensaver then
+        local address = state.access_url or state.footer_right or ''
+        text(lw-unit*.025,unit*.022,address,unit*.025,'303030',6,true,
+             'Liberation Mono',math.max(1,unit*.0015))
+    elseif state.time_mode then
         -- White Ledger from docs/time-mode-preview.html, scaled to the short edge.
         local mono = 'Liberation Mono'
         local y = lh-footer_height
@@ -233,7 +240,7 @@ local function render()
             box(tx,ty+height-underline,clock_width,underline,'929292','00')
             inline(lw/2,5,timer_label,value,timer_size,ink,label_size,ink)
         end
-    elseif not state.screensaver then
+    else
         -- Thin, fixed footer: screen at left, paper in the center, access URL at right.
         local center_y = lh-footer_height/2
         box(0,lh-footer_height,lw,footer_height,'FAFAFA','00')
