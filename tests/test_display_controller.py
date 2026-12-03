@@ -97,11 +97,24 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(self.controller.choose(400)[2],'b')
         self.assertIsNone(self.controller.choose(700)[1])
 
-    def test_missing_media_retains_api_timer(self):
-        with patch('helper.media_controller.cache_handler.get_media_path',return_value=None):
-            result=self.controller.choose(250)
-        self.assertEqual(result[1],400)
-        self.assertIn('Waiting',result[3])
+    def test_time_screensaver_during_empty_slots_and_missing_media(self):
+        for now in (50, 250):
+            with self.subTest(now=now):
+                with patch('helper.media_controller.cache_handler.get_media_path', return_value=None):
+                    self.controller.tick(now)
+                self.assertEqual(self.display.show.call_args.args[0], self.controller.idle)
+                self.assertTrue(self.display.show.call_args.kwargs['screensaver'])
+                overlay = self.display.overlay.call_args.kwargs
+                self.assertTrue(overlay['screensaver'])
+                self.assertIsNone(overlay['paper_id'])
+                self.assertIsNone(overlay['deadline'])
+                self.assertEqual(overlay['status'], '')
+
+        self.controller.tick(260)
+        self.assertNotEqual(self.display.show.call_args.args[0], self.controller.idle)
+        self.assertFalse(self.display.show.call_args.kwargs['screensaver'])
+        self.assertFalse(self.display.overlay.call_args.kwargs['screensaver'])
+        self.assertEqual(self.display.overlay.call_args.kwargs['deadline'], 400)
 
     def test_scroll_dwell_and_api_timer_are_separate(self):
         self.config['display']['Mode']='Scroll'

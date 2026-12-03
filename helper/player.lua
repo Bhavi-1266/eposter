@@ -12,7 +12,7 @@ end
 
 local function render()
     local now = os.time()
-    local deadline = tonumber(state.deadline)
+    local deadline = not state.screensaver and tonumber(state.deadline) or nil
     local left = deadline and math.max(0, math.ceil(deadline - now)) or nil
     local countdown = left and tostring(left) or ''
     if countdown ~= state.last_countdown then
@@ -179,7 +179,7 @@ local function render()
         text(gutter,meta_y,fit(info.notice,available*.60,meta_size),meta_size,muted,4)
         text(lw-gutter,meta_y,info.label,meta_size,muted,6)
     end
-    if state.time_mode then
+    if state.time_mode and not state.screensaver then
         -- White Ledger from docs/time-mode-preview.html, scaled to the short edge.
         local mono = 'Liberation Mono'
         local y = lh-footer_height
@@ -233,7 +233,7 @@ local function render()
             box(tx,ty+height-underline,clock_width,underline,'929292','00')
             inline(lw/2,5,timer_label,value,timer_size,ink,label_size,ink)
         end
-    else
+    elseif not state.screensaver then
         -- Thin, fixed footer: screen at left, paper in the center, access URL at right.
         local center_y = lh-footer_height/2
         box(0,lh-footer_height,lw,footer_height,'FAFAFA','00')
@@ -269,14 +269,14 @@ local function render()
         end
     end
     -- Status only: no click target or on-screen playback button.
-    if state.paused and not state.information then
+    if state.paused and not state.information and not state.screensaver then
         local x, y = 28*scale, lh-footer_height-72*scale
         box(x,y,42*scale,42*scale,'DAD6D0','00',4*scale)
         box(x+1,y+1,42*scale-2,42*scale-2,'FFFFFF','00',4*scale)
         box(x+14*scale,y+12*scale,5*scale,18*scale,'6A6359','00')
         box(x+23*scale,y+12*scale,5*scale,18*scale,'6A6359','00')
     end
-    if state.status and state.status ~= '' then
+    if not state.screensaver and state.status and state.status ~= '' then
         local size = math.max(18, math.floor(lw/45))
         local value = tostring(state.status)
         local x = math.max(24, (lw - #value*size*0.6)/2)

@@ -183,7 +183,7 @@ a nonempty URL set is available. [Feed handling](helper/api_handler.py) · [Cach
 
 | Mode | Selection rule | Countdown |
 | --- | --- | --- |
-| **Time** | Play the active slot on the assigned screen. Show the screensaver between slots. During an active slot with missing media, show the screensaver with a waiting message. | Uses the active slot's API end time, including while waiting for its media. |
+| **Time** | Play the active slot on the assigned screen. Show the fullscreen screensaver between slots and while waiting for the active slot's media. | Appears during playback and uses the active slot's API end time. |
 | **Scroll** | Cycle through cached items for the assigned screen. Use `display.Auto_Scroll` as the dwell in seconds, or the active row's `duration_seconds` when supplied. An active deadline can shorten the dwell. | Appears when the selected item has an active API slot. |
 | **Menu** | Browse and preview the assigned screen's cache using the mouse, touch, or keyboard. **Start Schedule** switches the device to Time mode. | Appears only for an active preview slot. A timed preview returns to the library when its slot ends. |
 | **Info** | Display **Today's Screens**, a paginated directory of the full saved feed across all screens. | Shows GMT+5:30 and GMT clocks. |
@@ -197,10 +197,9 @@ flowchart TD
     clock["Read board clock and current screen schedule"] --> active{"Active slot with start at or before now and end after now?"}
     active -->|No| idle["Show screensaver"]
     active -->|Yes| cached{"Is the slot media cached?"}
-    cached -->|No| waitmedia["Show waiting message and slot countdown"]
+    cached -->|No| idle
     cached -->|Yes| play["Play media and show slot countdown"]
     idle --> clock
-    waitmedia --> clock
     play --> clock
 ```
 
@@ -413,8 +412,7 @@ timedatectl status
 
 | Symptom | What to check |
 | --- | --- |
-| Time mode shows the screensaver | Check the board clock, `api.timezone`, and `display.screen_number`. Use Info to see the saved schedule across screens. |
-| **Waiting for scheduled media** | Confirm the active row has a media URL. Check the display journal for failed or oversized downloads. |
+| Time mode shows the screensaver | Check the board clock, `api.timezone`, and `display.screen_number`. Use Info to check the schedule. If a slot is active, look for a missing media URL or download errors in the display journal. |
 | Playback retries or drops frames | Inspect `.playback-status.json` for readiness, display size, decoder, renderer, and dropped frames. Check that the desktop X11 session is available. |
 | Wi-Fi or API refresh fails | Check `nmcli device status`, the configured network and API URL, and the display journal. The saved feed timestamp updates when content changes. |
 | Portal save fails | Check the field errors or conflict message. After a timed-out save, check the saved values before retrying. |

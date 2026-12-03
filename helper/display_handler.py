@@ -282,7 +282,7 @@ class Display:
         dims = self.player.properties.get("osd-dimensions") or {}
         return (int(dims.get("w") or 1920), int(dims.get("h") or 1080))
 
-    def show(self, path, rotation=0, menu=None, *, time_mode=False):
+    def show(self, path, rotation=0, menu=None, *, time_mode=False, screensaver=False):
         path = Path(path) if path else None
         try:
             stat = path.stat() if path else None
@@ -290,7 +290,7 @@ class Display:
         except OSError:
             stamp = None
         size = self.size
-        key = (str(path), stamp, rotation, size, menu["key"] if menu else None, time_mode)
+        key = (str(path), stamp, rotation, size, menu["key"] if menu else None, time_mode, screensaver)
         with self.lock:
             if key == self.requested and (not self.error or time.monotonic() < self.retry_at):
                 return
@@ -312,7 +312,7 @@ class Display:
             self.wake.set()
 
     def overlay(self, deadline=None, paper_id=None, ip="", status="", rotation=0, menu=False,
-                pointer=None, screen_number=None, information=None, *, time_mode=False):
+                pointer=None, screen_number=None, information=None, *, time_mode=False, screensaver=False):
         state = {"deadline": deadline, "rotation": rotation, "status": status,
                  "footer_left": f"Paper ID: {paper_id}" if paper_id is not None else "",
                  "footer_right": ip, "pointer": pointer,
@@ -320,7 +320,7 @@ class Display:
                  "screen_number": str(screen_number) if screen_number is not None else "—",
                  "access_url": f"http://{ip}" if ip else "",
                  "paused": self.paused and information is None, "information": information,
-                 "time_mode": time_mode}
+                 "time_mode": time_mode, "screensaver": screensaver}
         if state != self.overlay_state:
             self.player.set_overlay(**state)
             self.overlay_state = state
@@ -347,14 +347,14 @@ class Display:
                 if self.shown == self.requested:
                     self.player.command("set_property", "pause", False)
 
-    def _set_viewport(self, size, rotation, menu=False, time_mode=False):
-        key = (size, rotation, menu, time_mode)
+    def _set_viewport(self, size, rotation, full_screen=False, time_mode=False):
+        key = (size, rotation, full_screen, time_mode)
         if key != self.viewport:
             for side, ratio in media_margins(*key).items():
                 self.player.command("set_property", f"video-margin-ratio-{side}", ratio)
             self.viewport = key
 
-    def _hold_frame(self, rotation, time_mode):
+    def _hold_frame(self, rotation, time_mode, screensaver):
         if self.shown is None or self.player.headless:
             return False
         snapshot = self.directory / "hold.png"
@@ -362,7 +362,7 @@ class Display:
             self.player.command("screenshot-to-file", str(snapshot), "window", timeout=2)
             with Image.open(snapshot) as frame:
                 with uncover_overlays(frame, rotation, time_mode,
-                                      layout_changing=self.shown[-1] != time_mode) as hold:
+                                      layout_changing=self.shown[-2:] != (time_mode, screensaver)) as hold:
                     self.player.bitmap(hold)
             return True
         except (PlayerError, OSError, ValueError) as error:
@@ -382,7 +382,8 @@ class Display:
                     preload, self.preload = self.preload, None
             if job:
                 key, path, rotation, size, menu = job
-                time_mode = key[-1]
+                time_mode, screensaver = key[-2:]
+                content_size = logical_size(size, rotation) if screensaver else media_size(size, rotation, time_mode)
                 held = False
                 try:
                     if menu:
@@ -393,14 +394,14 @@ class Display:
                         else:
                             render_menu(menu["items"], menu["offset"], menu["selected"], logical_size(size, rotation)).save(prepared, compress_level=1)
                     else:
-                        prepared = self.prepared.prepare(path, media_size(size, rotation, time_mode))
+                        prepared = self.prepared.prepare(path, content_size)
                     with self.lock:
                         if key != self.requested:
                             continue
-                    held = self._hold_frame(rotation, time_mode)
+                    held = self._hold_frame(rotation, time_mode, screensaver)
                     # Pause the outgoing clip before its replacement can load.
                     self.player.command("set_property", "pause", True)
-                    self._set_viewport(size, rotation, bool(menu), time_mode)
+                    self._set_viewport(size, rotation, bool(menu) or screensaver, time_mode)
                     self.player.load(prepared, rotation, start_paused=True)
                     # Expose the decoded first frame before advancing the clip.
                     if held:
@@ -421,8 +422,7 @@ class Display:
                     LOG.error("Display failed: %s", error)
                     if self.player.alive:
                         try:
-                            self._set_viewport(size, rotation, time_mode=time_mode)
-                            content_size = media_size(size, rotation, time_mode)
+                            self._set_viewport(size, rotation, screensaver, time_mode)
                             fallback = self.directory / f"unavailable-{content_size[0]}x{content_size[1]}.png"
                             if not fallback.exists():
                                 Image.new("RGB", content_size, (25, 30, 32)).save(fallback)

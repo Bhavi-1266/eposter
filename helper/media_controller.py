@@ -332,12 +332,11 @@ class Controller:
             return None, None, None, "", {"key": ("information",), "kind": "information"}
         if self.mode == "Time":
             record = active_record(self.records, now)
-            if not record:
-                return self.idle, None, None, "", None
-            path = cache_handler.get_media_path(media_url(record))
-            if not path:
-                return self.idle, record_deadline(record), record.get("paper_id"), "Waiting for scheduled media", None
-            return path, record_deadline(record), record.get("paper_id"), "", None
+            if record:
+                path = cache_handler.get_media_path(media_url(record))
+                if path:
+                    return path, record_deadline(record), record.get("paper_id"), "", None
+            return self.idle, None, None, "", None
         if self.mode == "Menu":
             if self.preview_deadline is not None and now >= self.preview_deadline:
                 self.preview = None
@@ -390,15 +389,16 @@ class Controller:
             hold = min(60, positive_seconds(self.config.get("display", {}).get("info_page_seconds"),
                                             DEFAULT_INFO_PAGE_SECONDS, 3))
             self.info_state = self.information.page(now, mono, logical_size(self.display.size, self.rotation), hold)
-        if self.display.error:
-            status = "Media unavailable; retrying"
         time_mode = self.mode == "Time"
-        self.display.show(path, self.rotation, menu, time_mode=time_mode)
+        screensaver = time_mode and path == self.idle
+        if self.display.error and not screensaver:
+            status = "Media unavailable; retrying"
+        self.display.show(path, self.rotation, menu, time_mode=time_mode, screensaver=screensaver)
         self.display.overlay(deadline=deadline, paper_id=paper, ip=self.ip, status=status,
                              rotation=self.rotation, menu=self.mode == "Menu",
                              pointer=self.pointer_state(now) if self.mode != "Info" else None,
                              screen_number=self.config.get("display", {}).get("screen_number"),
-                             information=self.info_state, time_mode=time_mode)
+                             information=self.info_state, time_mode=time_mode, screensaver=screensaver)
         upcoming = None
         if self.mode == "Time":
             future = [r for r in self.records if r["start_dt"].timestamp() > now]

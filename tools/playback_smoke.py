@@ -207,8 +207,8 @@ def visual_test(args):
         Image.new('RGB',(960,540),(40,60,180)).save(second)
         Image.new('RGB',(160,90),(30,140,30)).save(gif, save_all=True, append_images=[Image.new('RGB',(160,90),(160,160,30))], duration=200, loop=0)
         subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-f','lavfi','-i','color=c=blue:s=320x180:r=25','-t','0.6','-c:v','mpeg4',str(video)],check=True,timeout=15)
-        def show(path, rotation=0, menu=None, *, time_mode=False):
-            display.show(path,rotation,menu,time_mode=time_mode)
+        def show(path, rotation=0, menu=None, *, time_mode=False, screensaver=False):
+            display.show(path,rotation,menu,time_mode=time_mode,screensaver=screensaver)
             end = time.monotonic()+12
             while display.shown != display.requested:
                 if display.error:
@@ -363,6 +363,19 @@ def visual_test(args):
                     assert max(label[1], identifier[1]) < min(label[3], identifier[3]), 'ID must be inline'
                 url = logical.crop((w-round(.3*unit),0,w,round(.05*unit)))
                 assert color_mask(url, (102,102,102)).getbbox(), 'Missing quiet URL'
+
+        display.overlay(ip='192.0.2.10', rotation=90, time_mode=True, screensaver=True)
+        show(first, 90, time_mode=True, screensaver=True)
+        time.sleep(.25)
+        assert player.properties.get('eposter-countdown') == ''
+        screenshot = output/'screensaver.png'
+        player.command('screenshot-to-file', str(screenshot), 'window')
+        with Image.open(screenshot) as snapshot:
+            logical = snapshot.rotate(90, expand=True).convert('RGB')
+        w, h = logical.size
+        for point, expected in (((w-2,2), (180,40,50)), ((w//2,h//2), (180,40,50)),
+                                ((w//2,h-2), (20,180,60))):
+            assert max(abs(a-b) for a,b in zip(logical.getpixel(point), expected)) < 8, point
 
         menu={'key':(1,0,0),'items':[{'path':first,'paper_id':42},{'path':video,'paper_id':43}], 'offset':0,'selected':0}
         display.overlay(ip='192.0.2.10',rotation=0,menu=True)
