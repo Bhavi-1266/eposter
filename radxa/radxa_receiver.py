@@ -13,7 +13,7 @@ except ImportError:  # Direct execution from the standalone radxa/ deployment.
 from collections import OrderedDict
 from time import monotonic
 
-KEYS = ("BACK", "UP", "HOME", "LEFT", "OK", "RIGHT", "AIM", "DOWN")
+KEYS = ("BACK", "UP", "HOME", "LEFT", "OK", "RIGHT", "AIM", "DOWN", "MODE")
 FRAME = re.compile(rb"EV ([0-9a-f]{8}) ([0-9a-f]{8}) ([123]) (-?\d{1,6}) (-?\d{1,6}) (\d{1,5})")
 
 class Receiver:

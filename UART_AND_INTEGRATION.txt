@@ -39,9 +39,10 @@ Receiver ESP -> Radxa, ASCII newline-terminated:
 session and sequence: nonzero 8-digit lowercase hex.
 kind, x, y, battery_mv: decimal. x/y signed int16; battery_mv uint16.
 kind 1 = debounced button press, x=index, y=0.
-  0 BACK, 1 UP, 2 HOME, 3 LEFT, 4 OK, 5 RIGHT, 6 AIM, 7 DOWN.
+  0 BACK, 1 UP, 2 HOME, 3 LEFT, 4 OK, 5 RIGHT, 6 AIM, 7 DOWN, 8 MODE.
   AIM is consumed locally by current sender firmware; no standalone AIM edge
-  or release/held-state message is emitted. S9 has no wire index/action.
+  or release/held-state message is emitted. A standalone S9 tap emits one
+  MODE event on release, and ePoster uses it to toggle mute.
 kind 2 = relative motion, x=dx, y=dy; not absolute position/raw MPU samples.
   Tested orientation: positive dx right, positive dy down. Up to about 50 Hz;
   reports only while AIM is active and a nonzero delta is produced.
@@ -91,12 +92,10 @@ ordinary events flow. Poll ControlSocket promptly and serialize ALL UART writes
 through the owner. Close both UART and control socket on shutdown. The advisory
 UART lock protects cooperating owners; do not open another reader/writer.
 
-App-specific actions are future integration work, not promised wire commands:
-presses have no auto-repeat or release events, S9 is reserved, drag state is not
-provided, and configuration chords must never become accidental UI commands.
-AIM pointer orientation/rotation, menu selection, pause and session restriction
-belong in eposter. Preserve the current firmware/protocol unless both ends and
-their tests are intentionally updated together.
+Application actions run in ePoster. The wire carries one event per button
+action without auto-repeat or a separate release event. AIM pointer rotation,
+menu selection, pause, mute, and session restriction belong in ePoster.
+Configuration chords are handled in the handheld before it forwards actions.
 
 REPOSITORY REFERENCES (inspected pinned revision)
 https://github.com/Bhavi-1266/eposter/tree/904eb818e586dc3531f8e0eac5a66c872c7cd9c6

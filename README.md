@@ -215,8 +215,9 @@ Time mode uses a white footer with three inline label and value pairs. Paper ID
 is on the left, Time left is centered, and `Screen NO :` is on the right. The
 local portal address appears in the upper-right corner, including on the
 screensaver. The countdown background is white at 2:30 and above, pale orange
-at 1:00–2:29, and light red below 1:00. While a video is paused, a small pause
-symbol appears at the bottom left. [Time mode preview](docs/time-mode-preview.html)
+at 1:00–2:29, and light red below 1:00. During video playback, the pause symbol
+appears at the bottom left and the mute symbol at the bottom right.
+[Time mode preview](docs/time-mode-preview.html)
 
 Info mode groups sessions by screen and orders sessions by start time. It shows
 the title, author, paper ID, and GMT+5:30 time range. Sessions outside the header
@@ -335,7 +336,9 @@ is needed. [UART integration](docs/REMOTE_INTEGRATION.md)
 The UART worker reconnects after disconnects. It acknowledges accepted events
 and suppresses repeated JSON input IDs. AIM motion is combined so delayed
 pointer movements do not accumulate. In Time mode, hold **AIM** to point inside
-the playback area. **OK** toggles pause on the visible scheduled video.
+the playback area. **OK** toggles pause and **Mode (S9)** toggles mute on the
+visible scheduled video. Mute carries over to the next video. The bundled
+handheld firmware must be updated to send S9.
 Back and Home can return from staff-selected playback to Time mode. Library
 navigation is a local keyboard, touch, or mouse action. Info mode ignores
 presenter input.
@@ -383,8 +386,8 @@ sudo systemctl stop eposter-display.service
 
 Press **q** in the player or **Ctrl+C** in the terminal to quit, then run
 `sudo systemctl start eposter-display.service` to restore the service. In Time
-mode, **Space** acts like the remote's OK during a scheduled video. For a
-touchpad test, prefix the foreground command with `EPOSTER_TOUCHPAD_AIM=1`,
+mode, **Space** acts like the remote's OK and **U** acts like Mode during a
+scheduled video. For a touchpad test, prefix the command with `EPOSTER_TOUCHPAD_AIM=1`,
 then focus the player and hold **A** while moving the pointer.
 
 ```bash

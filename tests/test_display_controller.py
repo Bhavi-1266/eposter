@@ -210,6 +210,23 @@ class ControllerTests(unittest.TestCase):
         self.controller.remote_input({'type': 'button', 'key': 'OK'}, 200)
         self.display.toggle_pause.assert_not_called()
 
+    def test_mode_button_and_keyboard_mute_only_scheduled_video(self):
+        path = self.root/'talk.mp4'
+        self.controller.choose = Mock(return_value=(path, 400, 'a', '', None))
+        self.controller.remote_input({'type': 'button', 'key': 'MODE'}, 200)
+        self.display.toggle_mute.assert_called_once_with(path)
+        self.display.toggle_mute.reset_mock()
+        self.controller.input(['MUTE'], 200)
+        self.display.toggle_mute.assert_called_once_with(path)
+        self.display.toggle_mute.reset_mock()
+        self.controller.choose.return_value = (self.root/'poster.png', 400, 'a', '', None)
+        self.controller.remote_input({'type': 'button', 'key': 'MODE'}, 200)
+        self.display.toggle_mute.assert_not_called()
+        self.controller.mode = 'Menu'
+        self.controller.choose.return_value = (path, 400, 'a', '', None)
+        self.controller.remote_input({'type': 'button', 'key': 'MODE'}, 200)
+        self.display.toggle_mute.assert_not_called()
+
     def test_remote_navigation_cannot_open_the_library(self):
         for key in ('UP', 'DOWN', 'LEFT', 'RIGHT', 'BACK', 'HOME'):
             self.controller.remote_input({'type': 'button', 'key': key}, 200)
@@ -320,6 +337,25 @@ class PreparationTests(unittest.TestCase):
         display.player.command.assert_not_called()
         self.assertTrue(display.toggle_pause('/visible.mp4'))
         display.player.command.assert_called_once_with('set_property', 'pause', True)
+
+    def test_mute_toggle_is_guarded_by_current_visible_path(self):
+        display = Display.__new__(Display)
+        display.lock = threading.Lock()
+        display.shown = display.requested = ('/visible.mp4', None, 0)
+        display.muted = False
+        display.player = Mock()
+        self.assertFalse(display.toggle_mute('/replacement.mp4'))
+        display.player.command.assert_not_called()
+        self.assertTrue(display.toggle_mute('/visible.mp4'))
+        display.player.command.assert_called_once_with('set_property', 'mute', True)
+        display.player.command.reset_mock()
+        display.requested = ('/replacement.mp4', None, 0)
+        self.assertFalse(display.toggle_mute('/visible.mp4'))
+        self.assertTrue(display.muted)
+        display.player.command.assert_not_called()
+        display.shown = display.requested
+        self.assertFalse(display.toggle_mute('/replacement.mp4'))
+        display.player.command.assert_called_once_with('set_property', 'mute', False)
 
     def test_bounded_preparation_does_not_modify_originals(self):
         prepared=PreparedImages(self.root)

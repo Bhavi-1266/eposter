@@ -63,6 +63,18 @@ class RemoteQueueTests(unittest.TestCase):
             self.assertIsNone(receiver.process(line))
         self.assertEqual(list(owner.read()), [{'type': 'motion', 'dx': 20, 'dy': -20}])
 
+    def test_mode_button_from_legacy_and_json_receivers(self):
+        owner = input_without_thread(size=2)
+        legacy = Receiver(owner._accept)
+        line = b'EV 00000001 00000002 1 8 0 3000'
+        self.assertEqual(legacy.process(line), b'ACK 00000001 00000002\n')
+        self.assertEqual(legacy.process(line), b'ACK 00000001 00000002\n')
+        json_input = JsonInputReceiver(owner._accept_json)
+        message = {'v': 1, 'type': 'input', 'id': 'mode', 'data': [0,0,0,0,0,0,0,0,1,0,0]}
+        for _ in range(2):
+            self.assertEqual(json.loads(json_input.process(message)), {'v': 1, 'type': 'ack', 'id': 'mode'})
+        self.assertEqual([event['key'] for event in owner.read()], ['MODE', 'MODE'])
+
     def test_stale_motion_is_discarded(self):
         owner = input_without_thread()
         owner._accept({'type': 'motion', 'dx': 5, 'dy': 7})

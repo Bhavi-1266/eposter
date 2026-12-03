@@ -275,13 +275,26 @@ local function render()
             text(tx+tw/2,ty+th/2,value,28*scale,'403930',5)
         end
     end
-    -- Status only: no click target or on-screen playback button.
-    if state.paused and not state.information and not state.screensaver then
-        local x, y = 28*scale, lh-footer_height-72*scale
-        box(x,y,42*scale,42*scale,'DAD6D0','00',4*scale)
-        box(x+1,y+1,42*scale-2,42*scale-2,'FFFFFF','00',4*scale)
-        box(x+14*scale,y+12*scale,5*scale,18*scale,'6A6359','00')
-        box(x+23*scale,y+12*scale,5*scale,18*scale,'6A6359','00')
+    -- Read-only playback indicators above the footer.
+    if not state.information and not state.screensaver then
+        local y = lh-footer_height-72*scale
+        local function indicator(x)
+            box(x,y,42*scale,42*scale,'DAD6D0','00',4*scale)
+            box(x+1,y+1,42*scale-2,42*scale-2,'FFFFFF','00',4*scale)
+        end
+        if state.paused then
+            local x = 28*scale
+            indicator(x)
+            box(x+14*scale,y+12*scale,5*scale,18*scale,'6A6359','00')
+            box(x+23*scale,y+12*scale,5*scale,18*scale,'6A6359','00')
+        end
+        if state.muted then
+            local x = lw-70*scale
+            indicator(x)
+            local speaker = 'm 2 9 l 6 9 11 4 11 20 6 15 2 15 m 13 9 l 15 7 18 10 21 7 23 9 20 12 23 15 21 17 18 14 15 17 13 15 16 12'
+            lines[#lines+1] = '{' .. tags(x+9*scale,y+9*scale) ..
+                string.format('\\fscx%.2f\\fscy%.2f\\1c&H6A6359&\\p1}', 100*scale,100*scale) .. speaker .. '{\\p0}'
+        end
     end
     if not state.screensaver and state.status and state.status ~= '' then
         local size = math.max(18, math.floor(lw/45))
@@ -349,6 +362,9 @@ for _, key in ipairs({'q','ESC','ENTER','SPACE','UP','DOWN','PGUP','PGDWN','WHEE
 end
 for _, key in ipairs({'m', 'M'}) do
     mp.add_forced_key_binding(key, 'eposter-menu-' .. key, function() send('M') end)
+end
+for _, key in ipairs({'u', 'U'}) do
+    mp.add_forced_key_binding(key, 'eposter-mute-' .. key, function() send('MUTE') end)
 end
 
 -- Opt-in laptop test. Read only pointer motion inside the mpv window and

@@ -379,6 +379,36 @@ def visual_test(args):
         address = logical.crop((w-round(.4*unit),0,w,round(.06*unit)))
         assert color_mask(address, (48,48,48)).getbbox(), 'Missing screensaver URL'
 
+        rotation = 90
+        show(video, rotation, time_mode=True)
+        player.command('keypress', 'u')
+        time.sleep(.1)
+        assert any(event[0] == 'MUTE' for event in display.inputs())
+        assert display.toggle_mute(video)
+        assert player.command('get_property', 'mute') is True
+        assert display.toggle_pause(video)
+        display.overlay(rotation=rotation, time_mode=True)
+        time.sleep(.25)
+        screenshot = output/'muted-and-paused.png'
+        player.command('screenshot-to-file', str(screenshot), 'window')
+        with Image.open(screenshot) as snapshot:
+            logical = snapshot.rotate(rotation, expand=True).convert('RGB')
+        w, h = logical.size
+        scale = overlay_scale(screen_size)
+        y = round(h-footer_height(screen_size, time_mode=True)-72*scale)
+        for x in (round(28*scale), w-round(70*scale)):
+            symbol = logical.crop((x,y,x+round(42*scale),y+round(42*scale)))
+            assert color_mask(symbol, (89,99,106)).getbbox(), 'Missing pause or mute icon'
+
+        show(first, rotation, time_mode=True)
+        display.overlay(rotation=rotation, time_mode=True)
+        assert player.command('get_property', 'mute') is True
+        assert not display.overlay_state['muted']
+        show(video, rotation, time_mode=True)
+        assert player.command('get_property', 'mute') is True
+        assert not display.toggle_mute(video)
+        assert player.command('get_property', 'mute') is False
+
         menu={'key':(1,0,0),'items':[{'path':first,'paper_id':42},{'path':video,'paper_id':43}], 'offset':0,'selected':0}
         display.overlay(ip='192.0.2.10',rotation=0,menu=True)
         show(None,0,menu)

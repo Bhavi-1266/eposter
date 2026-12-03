@@ -24,5 +24,14 @@ int main(void)
     buttonActions(aim | home | ok, 0, &chord);
     CHECK(buttonActions(0, home, &chord).forward == home);
     CHECK(buttonActions(0, aim, &chord).aim);
+    const uint16_t mode = 1u << KEY_MODE_INDEX;
+    CHECK(!buttonActions(0, mode, &chord).forward);
+    CHECK(!buttonActions(mode, mode, &chord).forward);
+    CHECK(buttonActions(mode, 0, &chord).forward == mode);
+    CHECK(!buttonActions(0, mode, &chord).forward);
+    CHECK(!buttonActions(mode, aim | mode, &chord).forward);
+    CHECK(!buttonActions(aim | mode, mode, &chord).forward);
+    CHECK(!buttonActions(mode, 0, &chord).forward);
+    CHECK(!chord);
     return 0;
 }

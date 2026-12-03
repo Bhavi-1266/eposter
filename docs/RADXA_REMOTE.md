@@ -37,13 +37,14 @@ The default profile is the 3×3 keypad. For the WROOM one-button crowd fixtures,
 |---|---|---|---|---|---|
 | S1 | Back | S2 | Up | S3 | Home |
 | S4 | Left | S5 | OK / play-pause | S6 | Right |
-| S7 | Hold to AIM | S8 | Down | S9 | Mode; alone reserved |
+| S7 | Hold to AIM | S8 | Down | S9 | Mode / mute |
 
 - Hold AIM, tap Home, release both and leave still: staff gyro calibration, saved in flash.
 - Hold AIM, tap OK: sensitivity change. Release both before pointing.
+- Tap **S9** during a scheduled video to mute or unmute. The updated handheld firmware sends this action when S9 is released.
 - Hold **both S7 + S9 for 3 seconds**: nearby configuration mode; LED blinks.
 
-Every keypad press, including AIM and S9, gives a short LED pulse. S9 remains reserved for a presenter action. After 33 idle seconds the matrix sender enters deep sleep, including when USB is connected; any keypad button wakes it. The MPU sleeps when AIM is released and is checked again before ESP sleep. The receiver stays awake. USB monitoring disconnects during deep sleep; press a keypad button to reconnect, or use BOOT/RESET for flashing recovery.
+Every keypad press, including AIM and S9, gives a short LED pulse. After 33 idle seconds the matrix sender enters deep sleep, including when USB is connected; any keypad button wakes it. The MPU sleeps when AIM is released and is checked again before ESP sleep. The receiver stays awake. USB monitoring disconnects during deep sleep; press a keypad button to reconnect, or use BOOT/RESET for flashing recovery.
 
 C3 keypad rows: GPIO0/1/3; columns: GPIO6/7/10. MPU: SDA5, SCL20, address 0x68 or 0x69. Use the [schematic](firmware/schematic/02-controller-inputs.svg) for diodes, pull-ups and power; target-specific pins are centralized in `firmware/main/board.h`.
 

@@ -189,6 +189,9 @@ class Controller:
             # Laptop testing follows the exact presenter OK action and guards.
             self.remote_input({"type": "button", "key": "OK"}, now)
             return
+        if key == "MUTE":
+            self.remote_input({"type": "button", "key": "MODE"}, now)
+            return
         if key == "q":
             self.running = False
             return
@@ -309,14 +312,17 @@ class Controller:
             if self.mode != "Time":
                 self.change_mode("Time")
             return
-        if key == "OK":
+        if key in ("OK", "MODE"):
             if self.mode != "Time":
                 # The existing library is screen-wide, not author-scoped. Do
                 # not let a presenter remote open or act on another paper.
                 return
             path, _, _, _, menu = self.choose(now)
             if not menu and path and is_video_file(path):
-                self.display.toggle_pause(path)
+                if key == "OK":
+                    self.display.toggle_pause(path)
+                else:
+                    self.display.toggle_mute(path)
             return
         # Directional navigation/zoom needs an author-scoped content model.
         # Until then it is deliberately not mapped to the screen-wide library.

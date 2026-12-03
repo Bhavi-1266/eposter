@@ -49,7 +49,7 @@ static void logAimMotion(bool aim, const Motion *motion)
     wasAiming = aim;
 }
 
-// USB-only diagnostics include S9 MODE, reserved without an assigned action.
+// Log physical keypad edges on USB when connected.
 static void logMatrixKeys(uint16_t raw, int64_t now)
 {
     static uint16_t candidate, stable;
@@ -79,7 +79,7 @@ static void applyKeys(ButtonActions a)
 {
     if (a.calibrate) startStaffCalibration();
     if (a.sensitivity) cycleSensitivity();
-    for (uint8_t i = 0; i < 8; i++) {
+    for (uint8_t i = 0; i <= KEY_MODE_INDEX; i++) {
         if (!(a.forward & (1u << i))) continue;
         if (xQueueSend(presses, &i, 0) != pdTRUE) ESP_LOGW("keys", "Input queue full");
     }
@@ -95,17 +95,17 @@ static void inputs(void *arg)
     if (linkProfile() == PROFILE_MATRIX && consoleConnected()) {
         ESP_LOGI("buttons", "Matrix ready: rows GPIO%d/%d/%d, columns GPIO%d/%d/%d",
                  ROW1, ROW2, ROW3, COL1, COL2, COL3);
-        ESP_LOGI("buttons", "S1 BACK | S2 UP | S3 HOME | S4 LEFT | S5 OK | S6 RIGHT | S7 AIM | S8 DOWN | S9 MODE (reserved)");
+        ESP_LOGI("buttons", "S1 BACK | S2 UP | S3 HOME | S4 LEFT | S5 OK | S6 RIGHT | S7 AIM | S8 DOWN | S9 MODE / mute");
     }
     uint16_t stable = startupKeys, candidate = stable;
     bool chord = false;
-    ButtonActions actions = buttonActions(0, stable & 0xff, &chord);
+    ButtonActions actions = buttonActions(0, stable, &chord);
     applyKeys(actions);
     int64_t changed = esp_timer_get_time(), nextBattery = 0;
     int64_t active = changed;
     updateStatusLed(stable != 0, actions.aim, changed);
     int64_t setupHeld = 0;
-    bool setupRequested = false;
+    bool setupRequested = false, setupInhibit = false;
     for (;;) {
         int64_t now = esp_timer_get_time();
         uint16_t raw = matrixScan();
@@ -117,7 +117,9 @@ static void inputs(void *arg)
         if (setupKeys && !setupRequested && now-setupHeld>=3000000) {
             configurationEnterSpare();setupRequested=true;
         }
-        if (setupKeys || configurationBusy()) {
+        if (setupKeys) setupInhibit = true;
+        else if (!(raw & setupChord)) setupInhibit = false;
+        if (setupInhibit || configurationBusy()) {
             active=now;stable=candidate=0;actions=(ButtonActions){0};chord=false;
             xQueueReset(moves);xQueueReset(presses);
             int16_t unusedX,unusedY;readMotion(false,true,&unusedX,&unusedY);
@@ -130,8 +132,7 @@ static void inputs(void *arg)
         if (sample != stable && now - changed >= 8000) {
             bool wasAiming = actions.aim;
             buttonPressed = (sample & ~stable) != 0;
-            // S9 remains reserved for application actions; AIM+S9 setup is handled above.
-            actions = buttonActions(stable & 0xff, sample & 0xff, &chord);
+            actions = buttonActions(stable, sample, &chord);
             applyKeys(actions);
             if (actions.aim != wasAiming) ESP_LOGI("inputs", "AIM %s", actions.aim ? "held" : "released");
             if (!actions.aim) xQueueReset(moves);

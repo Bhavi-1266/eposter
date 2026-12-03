@@ -274,6 +274,7 @@ class Display:
         self.overlay_state = None
         self.viewport = None
         self.paused = False
+        self.muted = False
         self.worker = threading.Thread(target=self._work, name="media-display", daemon=True)
         self.worker.start()
 
@@ -299,10 +300,9 @@ class Display:
                 self.paused = False
             self.pending = (key, path, rotation, size, menu)
             self.error = None
-        # Stop outgoing audio immediately, but let the video output finish any
-        # pending loop/seek before the worker captures its transition frame.
-        if self.shown is not None:
-            self.player.command("set_property", "mute", True)
+            # Keep the outgoing clip silent until the worker can expose the replacement.
+            if self.shown is not None:
+                self.player.command("set_property", "mute", True)
         self.wake.set()
 
     def prefetch(self, path, rotation=0, *, time_mode=False):
@@ -313,13 +313,15 @@ class Display:
 
     def overlay(self, deadline=None, paper_id=None, ip="", status="", rotation=0, menu=False,
                 pointer=None, screen_number=None, information=None, *, time_mode=False, screensaver=False):
+        shown = self.shown
+        muted = self.muted and time_mode and shown is not None and is_video_file(shown[0])
         state = {"deadline": deadline, "rotation": rotation, "status": status,
                  "footer_left": f"Paper ID: {paper_id}" if paper_id is not None else "",
                  "footer_right": ip, "pointer": pointer,
                  "paper_id": str(paper_id) if paper_id is not None else "",
                  "screen_number": str(screen_number) if screen_number is not None else "—",
                  "access_url": f"http://{ip}" if ip else "",
-                 "paused": self.paused and information is None, "information": information,
+                 "paused": self.paused and information is None, "muted": muted, "information": information,
                  "time_mode": time_mode, "screensaver": screensaver}
         if state != self.overlay_state:
             self.player.set_overlay(**state)
@@ -346,6 +348,16 @@ class Display:
                 self.paused = False
                 if self.shown == self.requested:
                     self.player.command("set_property", "pause", False)
+
+    def toggle_mute(self, path):
+        """Toggle audio for the visible video and retain the choice across slots."""
+        with self.lock:
+            if self.shown is None or self.shown != self.requested or self.shown[0] != str(Path(path)):
+                return False
+            muted = not self.muted
+            self.player.command("set_property", "mute", muted)
+            self.muted = muted
+            return muted
 
     def _set_viewport(self, size, rotation, full_screen=False, time_mode=False):
         key = (size, rotation, full_screen, time_mode)
@@ -413,7 +425,7 @@ class Display:
                         if superseded:
                             self.player.command("set_property", "pause", True)
                         else:
-                            self.player.command("set_property", "mute", False)
+                            self.player.command("set_property", "mute", self.muted)
                             self.player.command("set_property", "pause", paused)
                         self.shown, self.rotation = key, rotation
                     name = menu.get("kind", "menu") if menu else path.name
