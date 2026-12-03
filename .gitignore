@@ -14,6 +14,9 @@ api_data.json
 event_data.json
 /local_test/
 
+# Local security review
+/SECURITY_REVIEW.md
+
 # Device-local update state, environments, and configuration backups
 .update-status.json
 .venv/
