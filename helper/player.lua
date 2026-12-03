@@ -61,7 +61,7 @@ local function render()
         return table.concat(chars)
     end
     local unit = math.min(w,h)
-    local footer_height = math.floor((state.time_mode and .16*unit or 48*scale) + .5)
+    local footer_height = math.floor((state.time_mode and .12*unit or 48*scale) + .5)
     if state.information and board_visible then
         local page_fade = 0
         if board_started then
@@ -188,8 +188,9 @@ local function render()
         local padding = unit*.04
         local divider = math.max(1, math.floor(unit/1080+.5))
         local underline = 2*divider
-        local label_size, id_size, timer_size = unit*.032, unit*.0545, unit*.086
-        local gap = unit*.0055
+        local type_unit = unit*.75
+        local label_size, id_size, timer_size = type_unit*.032, type_unit*.0545, type_unit*.086
+        local gap = type_unit*.0055
         local label_height = label_size*1.15
         local value = deadline and string.format('%02d:%02d', math.floor(left/60), left%60)
         local clock_width = math.floor(math.max(unit*.29, #(value or '')*timer_size*.545+unit*.03)+.5)
@@ -220,11 +221,12 @@ local function render()
             elseif left < 300 then
                 fill, ink = 'C2E2FF', '162D51'
             end
-            local height = math.floor(label_height+gap+timer_size+unit*.025+.5)+underline
+            local timer_padding = type_unit*.0125
+            local height = math.floor(label_height+gap+timer_size+2*timer_padding+.5)+underline
             local tx = math.floor((lw-clock_width)/2)
             local ty = math.floor(cy-height/2)
-            local label_y = ty+unit*.0125+label_height/2
-            local timer_y = ty+unit*.0125+label_height+gap+timer_size/2
+            local label_y = ty+timer_padding+label_height/2
+            local timer_y = ty+timer_padding+label_height+gap+timer_size/2
             box(tx,ty,clock_width,height,fill,'00')
             box(tx,ty+height-underline,clock_width,underline,'929292','00')
             text(lw/2,label_y,'Time left',label_size,ink,5,false,mono)

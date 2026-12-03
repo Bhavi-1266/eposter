@@ -104,7 +104,7 @@ All configuration is done through `config.json`. Here's what each setting does:
 - Still images fill the media area above a separate footer, including 3840×2160
   UHD and portrait rotation. Different image aspect ratios stretch to fit so
   poster text is not cropped. Videos/GIFs retain their aspect ratio within that
-  area. Time mode reserves a white footer equal to 16% of the shorter display
+  area. Time mode reserves a white footer equal to 12% of the shorter display
   edge. The other modes use a compact footer.
 - Paper ID/address text, countdown, and menu scale with resolution. Configure
   the board's desktop output to 3840×2160 for native UHD; the player uses the
