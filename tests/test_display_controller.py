@@ -260,19 +260,70 @@ class ControllerTests(unittest.TestCase):
         self.controller.input(['SPACE'], 200)
         self.display.toggle_pause.assert_not_called()
 
-    def test_remote_motion_is_rotated_bounded_and_added_to_overlay(self):
-        self.controller.rotation = 90
+    def test_remote_motion_follows_content_at_every_rotation(self):
         self.controller.remote_key = (True, '/dev/null', 64, 2.0)
-        self.controller.remote_input({'type': 'motion', 'dx': 10, 'dy': -5}, 200)
-        expected_y = (960 - footer_height(self.display.size, time_mode=True)) / 2 - 20
-        self.assertEqual((self.controller.pointer_x, self.controller.pointer_y), (260, expected_y))
-        self.controller.tick(200.5)
-        self.assertEqual(self.display.overlay.call_args.kwargs['pointer'], {'x': 260, 'y': expected_y})
-        self.controller.tick(201.1)
-        self.assertIsNone(self.display.overlay.call_args.kwargs['pointer'])
+        for rotation in (0, 90, 180, 270):
+            self.config['display']['rotation_degree'] = rotation
+            self.controller.apply_config(self.config)
+            width, height = media_size(self.display.size, rotation, time_mode=True)
+            for dx, dy in ((10, 0), (-10, 0), (0, 10), (0, -10), (10, -5)):
+                with self.subTest(rotation=rotation, motion=(dx, dy)):
+                    self.controller.pointer_x = self.controller.pointer_y = None
+                    self.controller.remote_input({'type': 'motion', 'dx': dx, 'dy': dy}, 200)
+                    expected = {'x': width / 2 + dx * 2, 'y': height / 2 + dy * 2}
+                    self.controller.tick(200.5)
+                    overlay = self.display.overlay.call_args.kwargs
+                    self.assertEqual(overlay['rotation'], rotation)
+                    self.assertEqual(overlay['pointer'], expected)
+                    self.controller.tick(201.1)
+                    self.assertIsNone(self.display.overlay.call_args.kwargs['pointer'])
+
+    def test_remote_motion_stays_inside_content_at_every_rotation(self):
+        for rotation in (0, 90, 180, 270):
+            for mode in ('Time', 'Menu', 'Scroll'):
+                with self.subTest(rotation=rotation, mode=mode):
+                    self.config['display'].update(rotation_degree=rotation, Mode=mode)
+                    self.controller.apply_config(self.config)
+                    width, height = media_size(self.display.size, rotation, time_mode=mode == 'Time')
+                    self.controller.remote_input({'type': 'motion', 'dx': 10000, 'dy': 10000}, 200)
+                    self.assertEqual(self.controller.pointer_state(200), {'x': width - 1, 'y': height - 1})
+                    self.controller.remote_input({'type': 'motion', 'dx': -10000, 'dy': -10000}, 200)
+                    self.assertEqual(self.controller.pointer_state(200), {'x': 0, 'y': 0})
+
+    def test_rotation_change_hides_old_pointer_and_recenters_next_motion(self):
+        for previous in (0, 90, 180, 270):
+            for rotation in (0, 90, 180, 270):
+                if previous == rotation:
+                    continue
+                with self.subTest(previous=previous, rotation=rotation):
+                    self.config['display']['rotation_degree'] = previous
+                    self.controller.apply_config(self.config)
+                    self.controller.remote_input({'type': 'motion', 'dx': 10000, 'dy': 10000}, 200)
+                    self.config['display']['rotation_degree'] = rotation
+                    self.controller.apply_config(self.config)
+                    self.assertIsNone(self.controller.pointer_state(200))
+                    self.controller.remote_input({'type': 'motion', 'dx': 4, 'dy': -3}, 200)
+                    width, height = media_size(self.display.size, rotation, time_mode=True)
+                    expected = {'x': width / 2 + 4, 'y': height / 2 - 3}
+                    self.assertEqual(self.controller.pointer_state(200), expected)
+                    self.controller.apply_config(copy.deepcopy(self.config))
+                    self.assertEqual(self.controller.pointer_state(200), expected)
+
+    def test_touchpad_aim_keeps_desktop_axes_at_every_rotation(self):
+        for rotation, expected in ((0, (10, -5)), (90, (-5, -10)),
+                                   (180, (-10, 5)), (270, (5, 10))):
+            with self.subTest(rotation=rotation):
+                self.config['display']['rotation_degree'] = rotation
+                self.controller.apply_config(self.config)
+                self.controller.input(['TOUCHPAD_AIM_START'], 200)
+                start = self.controller.pointer_state(200)
+                self.controller.input(['TOUCHPAD_AIM', '10', '-5'], 200)
+                end = self.controller.pointer_state(200)
+                self.assertEqual((end['x'] - start['x'], end['y'] - start['y']), expected)
 
     def test_touchpad_aim_uses_rotated_remote_pointer_and_respects_info_mode(self):
-        self.controller.rotation = 90
+        self.config['display']['rotation_degree'] = 90
+        self.controller.apply_config(self.config)
         self.controller.pointer_x, self.controller.pointer_y = (100, 150)
         self.display.inputs.return_value = [['TOUCHPAD_AIM_START']]
         self.controller.tick(199.5)
