@@ -208,7 +208,7 @@ overlap, the earliest start wins, with the string form of `id` breaking ties
 when available. The countdown is `max(0, API end time - current time)`. A
 mid-slot restart shows the actual time remaining. Short videos and GIFs loop
 within the slot, and long clips yield to the next slot at the deadline.
-Pausing video leaves the countdown running. An adjacent slot starts unpaused
+Pausing a video or GIF leaves the countdown running. An adjacent slot starts unpaused
 even when it uses the same file.
 
 Time mode uses a white footer with three inline label and value pairs. Paper ID
@@ -219,6 +219,7 @@ ID and countdown while waiting for media, or `--` for both when no slot is activ
 The countdown background is white at 2:30 and above, pale orange
 at 1:00–2:29, and light red below 1:00. During video playback, the pause symbol
 appears at the bottom left and the mute symbol at the bottom right.
+Paused GIFs show the same pause symbol.
 [Time mode preview](docs/time-mode-preview.html)
 
 Info mode groups sessions by screen and orders sessions by start time. It shows
@@ -338,8 +339,8 @@ is needed. [UART integration](docs/REMOTE_INTEGRATION.md)
 The UART worker reconnects after disconnects. It acknowledges accepted events
 and suppresses repeated JSON input IDs. AIM motion is combined so delayed
 pointer movements do not accumulate. In Time mode, hold **AIM** to point inside
-the playback area. **OK** toggles pause and **Mode (S9)** toggles mute on the
-visible scheduled video. Mute carries over to the next video. The bundled
+the playback area. **OK** pauses or resumes the visible scheduled video or GIF.
+**Mode (S9)** toggles video mute. Mute carries over to the next video. The bundled
 handheld firmware must be updated to send S9.
 **Right/Left** seek the visible video forward/backward by 5 seconds, wrapping
 within the same clip. Seeking preserves pause and mute and leaves scheduled
@@ -391,8 +392,8 @@ sudo systemctl stop eposter-display.service
 
 Press **q** in the player or **Ctrl+C** in the terminal to quit, then run
 `sudo systemctl start eposter-display.service` to restore the service. In Time
-mode, **Space** acts like the remote's OK and **U** acts like Mode during a
-scheduled video. For a touchpad test, prefix the command with `EPOSTER_TOUCHPAD_AIM=1`,
+mode, **Space** pauses or resumes a scheduled video or GIF, and **U** acts like
+Mode during a video. For a touchpad test, prefix the command with `EPOSTER_TOUCHPAD_AIM=1`,
 then focus the player and hold **A** while moving the pointer.
 
 ```bash

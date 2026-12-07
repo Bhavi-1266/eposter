@@ -208,14 +208,19 @@ class ControllerTests(unittest.TestCase):
         self.controller.input(['CLICK','500','60'],200)
         self.controller.set_mode.assert_called_once_with('Time')
 
-    def test_remote_ok_toggles_only_visible_video(self):
-        self.controller.choose = Mock(return_value=(self.root/'talk.mp4', 400, 'a', '', None))
-        self.controller.remote_input({'type': 'button', 'key': 'OK'}, 200)
-        self.display.toggle_pause.assert_called_once_with(self.root/'talk.mp4')
-        self.display.toggle_pause.reset_mock()
-        self.controller.choose = Mock(return_value=(self.root/'poster.png', 400, 'a', '', None))
-        self.controller.remote_input({'type': 'button', 'key': 'OK'}, 200)
-        self.display.toggle_pause.assert_not_called()
+    def test_remote_ok_toggles_video_and_gif_but_not_stills_or_screensaver(self):
+        self.controller.idle = self.root/'ScreenSaver.gif'
+        for name, playable in (('talk.mp4', True), ('animation.gif', True),
+                               ('poster.png', False), ('ScreenSaver.gif', False)):
+            with self.subTest(name=name):
+                self.display.toggle_pause.reset_mock()
+                path = self.root/name
+                self.controller.choose = Mock(return_value=(path, 400, 'a', '', None))
+                self.controller.remote_input({'type': 'button', 'key': 'OK'}, 200)
+                if playable:
+                    self.display.toggle_pause.assert_called_once_with(path)
+                else:
+                    self.display.toggle_pause.assert_not_called()
 
     def test_mode_button_and_keyboard_mute_only_scheduled_video(self):
         path = self.root/'talk.mp4'
@@ -229,6 +234,9 @@ class ControllerTests(unittest.TestCase):
         self.controller.choose.return_value = (self.root/'poster.png', 400, 'a', '', None)
         self.controller.remote_input({'type': 'button', 'key': 'MODE'}, 200)
         self.display.toggle_mute.assert_not_called()
+        self.controller.choose.return_value = (self.root/'animation.gif', 400, 'a', '', None)
+        self.controller.remote_input({'type': 'button', 'key': 'MODE'}, 200)
+        self.display.toggle_mute.assert_not_called()
         self.controller.mode = 'Menu'
         self.controller.choose.return_value = (path, 400, 'a', '', None)
         self.controller.remote_input({'type': 'button', 'key': 'MODE'}, 200)
@@ -240,8 +248,8 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(self.controller.mode, 'Time')
         self.controller.set_mode.assert_not_called()
 
-    def test_space_uses_remote_ok_for_video_and_ignores_stills(self):
-        for extension, calls in (('mp4', 1), ('png', 0)):
+    def test_space_uses_remote_ok_for_video_and_gif_and_ignores_stills(self):
+        for extension, calls in (('mp4', 1), ('gif', 1), ('png', 0)):
             self.display.toggle_pause.reset_mock()
             path = self.root / ('talk.' + extension)
             self.controller.choose = Mock(return_value=(path, 400, 'a', '', None))

@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 from helper import cache_handler
-from helper.display_handler import (Display, get_local_ip, is_video_file, logical_point,
+from helper.display_handler import (Display, get_local_ip, is_video_file, is_animated_gif, logical_point,
                                     logical_size, menu_geometry, menu_scale, footer_height)
 from helper.information_board import DEFAULT_INFO_PAGE_SECONDS, InformationBoard
 from helper.schedule import active_record, record_deadline
@@ -323,10 +323,10 @@ class Controller:
                 # not let a presenter remote open or act on another paper.
                 return
             path, _, _, _, menu = self.choose(now)
-            if not menu and path and is_video_file(path):
-                if key == "OK":
+            if not menu and path and path != self.idle:
+                if key == "OK" and (is_video_file(path) or is_animated_gif(path)):
                     self.display.toggle_pause(path)
-                else:
+                elif key == "MODE" and is_video_file(path):
                     self.display.toggle_mute(path)
             return
         # Directional navigation/zoom needs an author-scoped content model.
