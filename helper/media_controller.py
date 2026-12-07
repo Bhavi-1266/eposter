@@ -161,9 +161,6 @@ class Controller:
             self.scroll_path = None
             self.offset = self.selected = self.scroll_index = 0
             self.pointer_visible_until = 0.0
-        if self.rotation != rotation:
-            self.pointer_x = self.pointer_y = None
-            self.pointer_visible_until = 0.0
         self.mode, self.rotation = mode, rotation
         hwdec = playback_settings(settings)["hwdec"]
         if hwdec != self.applied_hwdec and self.display:
@@ -186,11 +183,7 @@ class Controller:
                 self.move_pointer(0, 0, now, recenter=True)
             return
         if key == "TOUCHPAD_AIM":
-            # Desktop cursor deltas use the panel's unrotated pixel axes.
-            # Convert only these to content coordinates before moving the dot.
-            dx, dy = float(event[1]), float(event[2])
-            dx, dy = {0: (dx, dy), 90: (dy, -dx), 180: (-dx, -dy), 270: (-dy, dx)}[self.rotation]
-            self.remote_input({"type": "motion", "dx": dx, "dy": dy}, now)
+            self.remote_input({"type": "motion", "dx": float(event[1]), "dy": float(event[2])}, now)
             return
         if key == "SPACE" and self.mode == "Time":
             # Laptop testing follows the exact presenter OK action and guards.
@@ -288,8 +281,9 @@ class Controller:
         content_height = max(1, height - footer_height(self.display.size, self.mode == "Time"))
         if recenter or self.pointer_x is None or self.pointer_y is None:
             self.pointer_x, self.pointer_y = width / 2, content_height / 2
-        # Handheld motion follows the content axes. player.lua rotates the dot
-        # with the media; inverse-rotating here would cancel display rotation.
+        # The receiver reports physical right/down motion. Store logical
+        # coordinates so the Lua overlay and menu hit-testing share rotation.
+        dx, dy = {0: (dx, dy), 90: (dy, -dx), 180: (-dx, -dy), 270: (-dy, dx)}[self.rotation]
         speed = self.remote_key[3] if self.remote_key else 1.0
         self.pointer_x = max(0, min(width - 1, self.pointer_x + dx * speed))
         self.pointer_y = max(0, min(content_height - 1, self.pointer_y + dy * speed))

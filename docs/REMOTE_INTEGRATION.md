@@ -39,9 +39,7 @@ EPOSTER_TOUCHPAD_AIM=1 ./venv/bin/python RunThis.py
 
 Focus the player and hold **A** while moving the touchpad. Each press starts
 the red AIM dot at the center of the playback area. Movement uses the same
-speed, fade, and playback bounds as the remote AIM pointer. Touchpad deltas
-are converted from desktop pixels so the dot follows the desktop cursor at
-every display rotation. Test in
+rotation, speed, and fade behavior as the remote AIM pointer. Test in
 Time mode, including on the screensaver. **Space** simulates OK during an
 active scheduled video, and **U** simulates Mode. The environment flag also
 works with the local time-shifted preview launcher.
@@ -81,10 +79,8 @@ and `RCFG` on UART. Use `radxa/configure.py` for that firmware.
   currently visible in mpv. Mute carries over across media changes.
 - A media transition clears pause state, so the API deadline always changes the
   item on time even if the outgoing video was paused.
-- Handheld AIM motion follows the content's right/down axes at display rotations
-  of 0, 90, 180, and 270 degrees. The overlay applies rotation once, and the pointer
-  is bounded above the reserved footer. Changing rotation hides the old pointer;
-  the next movement starts from the center of the new playback area.
+- Display rotation is applied to AIM deltas and coordinates, and the pointer is
+  bounded above the reserved footer.
 - Back/Home can return from staff-selected Menu/preview state to the active Time
   schedule. The presenter remote cannot enter or navigate the existing library.
 - The installer adds the display user to `dialout` when that group exists.
