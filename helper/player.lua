@@ -12,7 +12,7 @@ end
 
 local function render()
     local now = os.time()
-    local deadline = not state.screensaver and tonumber(state.deadline) or nil
+    local deadline = tonumber(state.deadline)
     local left = deadline and math.max(0, math.ceil(deadline - now)) or nil
     local countdown = left and tostring(left) or ''
     if countdown ~= state.last_countdown then
@@ -182,11 +182,7 @@ local function render()
         text(gutter,meta_y,fit(info.notice,available*.60,meta_size),meta_size,muted,4)
         text(lw-gutter,meta_y,info.label,meta_size,muted,6)
     end
-    if state.screensaver then
-        local address = state.access_url or state.footer_right or ''
-        text(lw-unit*.025,unit*.022,address,unit*.025,'303030',6,true,
-             'Liberation Mono',math.max(1,unit*.0015))
-    elseif state.time_mode then
+    if state.time_mode then
         -- White Ledger from docs/time-mode-preview.html, scaled to the short edge.
         local mono = 'Liberation Mono'
         local y = lh-footer_height
@@ -198,6 +194,7 @@ local function render()
         local id_size, timer_size = unit*.032, unit*.0387
         local timer_label = 'Time left: '
         local value = deadline and string.format('%02d:%02d', math.floor(left/60), left%60)
+                      or (state.screensaver and '--' or nil)
         local clock_text_width = (#timer_label*label_size+#(value or '')*timer_size)*.6
         local clock_width = math.floor(math.max(unit*.29, clock_text_width+unit*.03)+.5)
         local id_width = (lw-clock_width)/2-2*padding
@@ -222,14 +219,14 @@ local function render()
             local value = #identifier*size*.6 <= available and identifier or fit(identifier,available,size)
             inline(x,alignment,label,value,size,'202020',id_label_size,'595959')
         end
-        id(padding,4,'Paper ID: ',paper and paper ~= '' and tostring(paper) or '—')
+        id(padding,4,'Paper ID: ',paper and paper ~= '' and tostring(paper) or (state.screensaver and '--' or '—'))
         id(lw-padding,6,'Screen NO : ',screen)
 
         if value then
             local fill, ink = 'FFFFFF', '262626'
-            if left < 60 then
+            if left and left < 60 then
                 fill, ink = '9B99FF', '1D1965'
-            elseif left < 150 then
+            elseif left and left < 150 then
                 fill, ink = 'C2E2FF', '162D51'
             end
             local inset = math.max(divider, math.floor(unit*.001+.5))

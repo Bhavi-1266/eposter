@@ -106,8 +106,9 @@ class ControllerTests(unittest.TestCase):
                 self.assertTrue(self.display.show.call_args.kwargs['screensaver'])
                 overlay = self.display.overlay.call_args.kwargs
                 self.assertTrue(overlay['screensaver'])
-                self.assertIsNone(overlay['paper_id'])
-                self.assertIsNone(overlay['deadline'])
+                self.assertEqual(overlay['paper_id'], 'a' if now == 250 else None)
+                self.assertEqual(overlay['deadline'], 400 if now == 250 else None)
+                self.assertEqual(overlay['screen_number'], 7)
                 self.assertEqual(overlay['status'], '')
 
         self.controller.tick(260)
@@ -115,6 +116,12 @@ class ControllerTests(unittest.TestCase):
         self.assertFalse(self.display.show.call_args.kwargs['screensaver'])
         self.assertFalse(self.display.overlay.call_args.kwargs['screensaver'])
         self.assertEqual(self.display.overlay.call_args.kwargs['deadline'], 400)
+
+        self.controller.tick(400)
+        overlay = self.display.overlay.call_args.kwargs
+        self.assertTrue(overlay['screensaver'])
+        self.assertIsNone(overlay['paper_id'])
+        self.assertIsNone(overlay['deadline'])
 
     def test_scroll_dwell_and_api_timer_are_separate(self):
         self.config['display']['Mode']='Scroll'

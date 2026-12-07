@@ -340,8 +340,7 @@ class Controller:
             record = active_record(self.records, now)
             if record:
                 path = cache_handler.get_media_path(media_url(record))
-                if path:
-                    return path, record_deadline(record), record.get("paper_id"), "", None
+                return path or self.idle, record_deadline(record), record.get("paper_id"), "", None
             return self.idle, None, None, "", None
         if self.mode == "Menu":
             if self.preview_deadline is not None and now >= self.preview_deadline:

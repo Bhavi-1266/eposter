@@ -183,7 +183,7 @@ a nonempty URL set is available. [Feed handling](helper/api_handler.py) · [Cach
 
 | Mode | Selection rule | Countdown |
 | --- | --- | --- |
-| **Time** | Play the active slot on the assigned screen. Show the fullscreen screensaver between slots and while waiting for the active slot's media. | Appears during playback and uses the active slot's API end time. |
+| **Time** | Play the active slot on the assigned screen. Show the screensaver above the same footer between slots and while waiting for the active slot's media. | Uses the active slot's API end time, including while waiting for media. |
 | **Scroll** | Cycle through cached items for the assigned screen. Use `display.Auto_Scroll` as the dwell in seconds, or the active row's `duration_seconds` when supplied. An active deadline can shorten the dwell. | Appears when the selected item has an active API slot. |
 | **Menu** | Browse and preview the assigned screen's cache using the mouse, touch, or keyboard. **Start Schedule** switches the device to Time mode. | Appears only for an active preview slot. A timed preview returns to the library when its slot ends. |
 | **Info** | Display **Today's Screens**, a paginated directory of the full saved feed across all screens. | Shows GMT+5:30 and GMT clocks. |
@@ -214,7 +214,9 @@ even when it uses the same file.
 Time mode uses a white footer with three inline label and value pairs. Paper ID
 is on the left, Time left is centered, and `Screen NO :` is on the right. The
 local portal address appears in the upper-right corner, including on the
-screensaver. The countdown background is white at 2:30 and above, pale orange
+screensaver. The screensaver uses the same footer, showing the active slot's Paper
+ID and countdown while waiting for media, or `--` for both when no slot is active.
+The countdown background is white at 2:30 and above, pale orange
 at 1:00–2:29, and light red below 1:00. During video playback, the pause symbol
 appears at the bottom left and the mute symbol at the bottom right.
 [Time mode preview](docs/time-mode-preview.html)

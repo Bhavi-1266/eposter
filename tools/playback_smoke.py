@@ -364,7 +364,7 @@ def visual_test(args):
                 url = logical.crop((w-round(.3*unit),0,w,round(.05*unit)))
                 assert color_mask(url, (102,102,102)).getbbox(), 'Missing quiet URL'
 
-        display.overlay(ip='192.0.2.10', rotation=90, time_mode=True, screensaver=True)
+        display.overlay(ip='192.0.2.10', screen_number=7, rotation=90, time_mode=True, screensaver=True)
         show(first, 90, time_mode=True, screensaver=True)
         time.sleep(.25)
         assert player.properties.get('eposter-countdown') == ''
@@ -373,11 +373,17 @@ def visual_test(args):
         with Image.open(screenshot) as snapshot:
             logical = snapshot.rotate(90, expand=True).convert('RGB')
         w, h = logical.size
+        strip = footer_height(screen_size, time_mode=True)
         for point, expected in (((w-2,2), (180,40,50)), ((w//2,h//2), (180,40,50)),
-                                ((w//2,h-2), (20,180,60))):
+                                ((w//2,h-strip-3), (20,180,60)), ((w//4,h-2), (255,255,255))):
             assert max(abs(a-b) for a,b in zip(logical.getpixel(point), expected)) < 8, point
         address = logical.crop((w-round(.4*unit),0,w,round(.06*unit)))
-        assert color_mask(address, (48,48,48)).getbbox(), 'Missing screensaver URL'
+        assert color_mask(address, (102,102,102)).getbbox(), 'Missing screensaver URL'
+        footer = logical.crop((0,h-strip,w,h))
+        for area, color in (((0,0,w//3,strip), (32,32,32)),
+                            ((w//3,0,w*2//3,strip), (38,38,38)),
+                            ((w*2//3,0,w,strip), (32,32,32))):
+            assert color_mask(footer.crop(area), color).getbbox(), 'Missing screensaver footer field'
 
         rotation = 90
         show(video, rotation, time_mode=True)

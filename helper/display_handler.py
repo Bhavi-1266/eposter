@@ -395,7 +395,7 @@ class Display:
             if job:
                 key, path, rotation, size, menu = job
                 time_mode, screensaver = key[-2:]
-                content_size = logical_size(size, rotation) if screensaver else media_size(size, rotation, time_mode)
+                content_size = media_size(size, rotation, time_mode)
                 held = False
                 try:
                     if menu:
@@ -413,7 +413,7 @@ class Display:
                     held = self._hold_frame(rotation, time_mode, screensaver)
                     # Pause the outgoing clip before its replacement can load.
                     self.player.command("set_property", "pause", True)
-                    self._set_viewport(size, rotation, bool(menu) or screensaver, time_mode)
+                    self._set_viewport(size, rotation, bool(menu), time_mode)
                     self.player.load(prepared, rotation, start_paused=True)
                     # Expose the decoded first frame before advancing the clip.
                     if held:
@@ -434,7 +434,7 @@ class Display:
                     LOG.error("Display failed: %s", error)
                     if self.player.alive:
                         try:
-                            self._set_viewport(size, rotation, screensaver, time_mode)
+                            self._set_viewport(size, rotation, time_mode=time_mode)
                             fallback = self.directory / f"unavailable-{content_size[0]}x{content_size[1]}.png"
                             if not fallback.exists():
                                 Image.new("RGB", content_size, (25, 30, 32)).save(fallback)
