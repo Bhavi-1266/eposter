@@ -34,7 +34,7 @@ DEFAULTS = {
     "api": {"poster_api_url": "", "poster_token": "", "request_timeout": 15, "max_media_size_mb": 512},
     "display": {"screen_number": 1, "rotation_degree": 0, "Mode": "Menu", "Auto_Scroll": 5,
                 "cache_refresh": 60, "info_page_seconds": DEFAULT_INFO_PAGE_SECONDS,
-                "play_pause_enabled": True, "seek_enabled": True, "mute_enabled": True},
+                "play_pause_enabled": True, "seek_enabled": True},
 }
 
 
@@ -128,7 +128,7 @@ def validate_form(form):
     values["mode"] = form.get("mode")
     if values["mode"] not in ("Time", "Menu", "Scroll", "Info"):
         errors["mode"] = "Choose a supported display mode."
-    for field in ("play_pause_enabled", "seek_enabled", "mute_enabled"):
+    for field in ("play_pause_enabled", "seek_enabled"):
         if field in form:
             if form[field] not in ("0", "1"):
                 errors[field] = "Choose On or Off."
@@ -192,7 +192,7 @@ def save_config(project_dir, form):
                 "cache_refresh": values["cache_refresh"],
             })
             config["api"].update({key: values[key] for key in ("poster_api_url", "request_timeout", "max_media_size_mb")})
-            for key in ("info_page_seconds", "play_pause_enabled", "seek_enabled", "mute_enabled"):
+            for key in ("info_page_seconds", "play_pause_enabled", "seek_enabled"):
                 if key in values:
                     config["display"][key] = values[key]
             config["wifi"].update({key: values[key] for key in ("ssid1", "ssid2", "connect_timeout")})

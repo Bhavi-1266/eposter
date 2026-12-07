@@ -166,11 +166,8 @@ class Controller:
         if hwdec != self.applied_hwdec and self.display:
             self.display.player.command("set_property", "hwdec", hwdec)
             self.applied_hwdec = hwdec
-        if self.display:
-            if not settings.get("mute_enabled", True):
-                self.display.mute()
-            if not settings.get("play_pause_enabled", True):
-                self.display.reset_pause()
+        if self.display and not settings.get("play_pause_enabled", True):
+            self.display.reset_pause()
 
     def change_mode(self, mode):
         try:
@@ -195,7 +192,7 @@ class Controller:
             self.remote_input({"type": "button", "key": "OK"}, now)
             return
         if key == "MUTE":
-            self.remote_input({"type": "button", "key": "MODE"}, now)
+            # Ignore events from older player scripts that still bind U.
             return
         if key == "q":
             self.running = False
@@ -325,21 +322,17 @@ class Controller:
             if not menu and path and path != self.idle and is_video_file(path):
                 self.display.seek_video(path, 5 if key == "RIGHT" else -5)
             return
-        if key in ("OK", "MODE"):
+        if key == "OK":
             if self.mode != "Time":
                 # The existing library is screen-wide, not author-scoped. Do
                 # not let a presenter remote open or act on another paper.
                 return
-            if key == "OK" and not settings.get("play_pause_enabled", True):
-                return
-            if key == "MODE" and not settings.get("mute_enabled", True):
+            if not settings.get("play_pause_enabled", True):
                 return
             path, _, _, _, menu = self.choose(now)
-            if not menu and path and path != self.idle:
-                if key == "OK" and (is_video_file(path) or is_animated_gif(path)):
-                    self.display.toggle_pause(path)
-                elif key == "MODE" and is_video_file(path):
-                    self.display.toggle_mute(path)
+            if (not menu and path and path != self.idle
+                    and (is_video_file(path) or is_animated_gif(path))):
+                self.display.toggle_pause(path)
             return
         # Directional navigation/zoom needs an author-scoped content model.
         # Until then it is deliberately not mapped to the screen-wide library.

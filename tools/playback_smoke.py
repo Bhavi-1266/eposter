@@ -389,13 +389,12 @@ def visual_test(args):
         show(video, rotation, time_mode=True)
         player.command('keypress', 'u')
         time.sleep(.1)
-        assert any(event[0] == 'MUTE' for event in display.inputs())
-        assert display.toggle_mute(video)
-        assert player.command('get_property', 'mute') is True
+        assert not any(event[0] == 'MUTE' for event in display.inputs())
+        assert player.command('get_property', 'mute') is False
         assert display.toggle_pause(video)
         display.overlay(rotation=rotation, time_mode=True)
         time.sleep(.25)
-        screenshot = output/'muted-and-paused.png'
+        screenshot = output/'paused.png'
         player.command('screenshot-to-file', str(screenshot), 'window')
         with Image.open(screenshot) as snapshot:
             logical = snapshot.rotate(rotation, expand=True).convert('RGB')
@@ -408,11 +407,9 @@ def visual_test(args):
 
         show(first, rotation, time_mode=True)
         display.overlay(rotation=rotation, time_mode=True)
-        assert player.command('get_property', 'mute') is True
+        assert player.command('get_property', 'mute') is False
         assert 'muted' not in display.overlay_state
         show(video, rotation, time_mode=True)
-        assert player.command('get_property', 'mute') is True
-        assert not display.toggle_mute(video)
         assert player.command('get_property', 'mute') is False
 
         menu={'key':(1,0,0),'items':[{'path':first,'paper_id':42},{'path':video,'paper_id':43}], 'offset':0,'selected':0}

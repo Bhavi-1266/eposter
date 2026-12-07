@@ -218,7 +218,7 @@ screensaver. The screensaver uses the same footer, showing the active slot's Pap
 ID and countdown while waiting for media, or `--` for both when no slot is active.
 The countdown background is white at 2:30 and above, pale orange
 at 1:00–2:29, and light red below 1:00. During video playback, the pause symbol
-appears at the bottom left. Muting has no on-screen icon.
+appears at the bottom left. Playback sound is on by default, with no mute control or icon.
 Paused GIFs show the same pause symbol.
 [Time mode preview](docs/time-mode-preview.html)
 
@@ -273,7 +273,6 @@ The shipped settings below apply to a fresh copy.
 | `display.video_profile`, `display.video_audio` | `default`, `true` | Player startup settings. The optional `radxa-zero3` profile maps `auto` decoding to `rkmpp`. |
 | `display.play_pause_enabled` | `true` | Enable OK/Space pause and resume in Time mode. Disabling it resumes paused media. |
 | `display.seek_enabled` | `true` | Enable Left/Right five-second video seeking and its brief -5/+5 feedback. |
-| `display.mute_enabled` | `true` | Enable Mode/U video mute control. Disabling it keeps playback muted. |
 | `presenter_remote.enabled`, `presenter_remote.port` | `true`, `/dev/ttyS6` | Integrated remote and station UART. Disable it on stations without a receiver. |
 | `presenter_remote.queue_size`, `presenter_remote.pointer_speed` | `64`, `1.0` | Button queue capacity and AIM movement multiplier. |
 
@@ -343,18 +342,15 @@ The UART worker reconnects after disconnects. It acknowledges accepted events
 and suppresses repeated JSON input IDs. AIM motion is combined so delayed
 pointer movements do not accumulate. In Time mode, hold **AIM** to point inside
 the playback area. **OK** pauses or resumes the visible scheduled video or GIF.
-**Mode (S9)** toggles video mute. Mute carries over to the next video. The bundled
-handheld firmware must be updated to send S9.
 **Right/Left** seek the visible video forward/backward by 5 seconds, wrapping
-within the same clip. Seeking preserves pause and mute and leaves scheduled
+within the same clip. Seeking preserves pause and leaves scheduled
 deadlines unchanged. It is ignored in non-video views and during media changes.
 Each accepted seek briefly shows a fading **-5** badge on the left or **+5** on
 the right. The pause symbol can remain visible while seeking a paused video.
-In the portal's **Display → Playback controls**, play/pause, seeking, and mute
-control have independent On/Off settings, all On by default. Turning play/pause
-off resumes paused media; turning mute control off keeps playback muted. Turning
-mute control back on retains mute until Mode is pressed. These settings apply
-on the next configuration refresh without restarting playback. Muting shows no icon.
+In the portal's **Display → Playback controls**, play/pause and seeking have
+independent On/Off settings, both On by default. Turning play/pause off resumes
+paused media. These settings apply on the next configuration refresh without
+restarting playback. Sound is on by default; Mode and U no longer toggle mute.
 Back and Home can return from staff-selected playback to Time mode. Library
 navigation is a local keyboard, touch, or mouse action. Info mode ignores
 presenter input.
@@ -402,8 +398,8 @@ sudo systemctl stop eposter-display.service
 
 Press **q** in the player or **Ctrl+C** in the terminal to quit, then run
 `sudo systemctl start eposter-display.service` to restore the service. In Time
-mode, **Space** pauses or resumes a scheduled video or GIF, and **U** acts like
-Mode during a video. For a touchpad test, prefix the command with `EPOSTER_TOUCHPAD_AIM=1`,
+mode, **Space** pauses or resumes a scheduled video or GIF.
+For a touchpad test, prefix the command with `EPOSTER_TOUCHPAD_AIM=1`,
 then focus the player and hold **A** while moving the pointer.
 
 ```bash

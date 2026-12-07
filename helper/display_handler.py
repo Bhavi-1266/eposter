@@ -275,7 +275,6 @@ class Display:
         self.overlay_state = None
         self.viewport = None
         self.paused = False
-        self.muted = False
         self.worker = threading.Thread(target=self._work, name="media-display", daemon=True)
         self.worker.start()
 
@@ -347,23 +346,6 @@ class Display:
                 self.paused = False
                 if self.shown == self.requested:
                     self.player.command("set_property", "pause", False)
-
-    def mute(self):
-        """Keep playback silent when the mute control is disabled."""
-        with self.lock:
-            if not self.muted:
-                self.player.command("set_property", "mute", True)
-                self.muted = True
-
-    def toggle_mute(self, path):
-        """Toggle audio for the visible video and retain the choice across slots."""
-        with self.lock:
-            if self.shown is None or self.shown != self.requested or self.shown[0] != str(Path(path)):
-                return False
-            muted = not self.muted
-            self.player.command("set_property", "mute", muted)
-            self.muted = muted
-            return muted
 
     def seek_video(self, path, offset):
         """Seek only the visible video, without waiting for decoding on this thread."""
@@ -445,7 +427,7 @@ class Display:
                         if superseded:
                             self.player.command("set_property", "pause", True)
                         else:
-                            self.player.command("set_property", "mute", self.muted)
+                            self.player.command("set_property", "mute", False)
                             self.player.command("set_property", "pause", paused)
                         self.shown, self.rotation = key, rotation
                     name = menu.get("kind", "menu") if menu else path.name

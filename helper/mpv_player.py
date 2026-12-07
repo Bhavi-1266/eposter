@@ -93,7 +93,7 @@ class MpvPlayer:
         output_options = video_output_options(headless, software_rendering, profile)
         args += output_options
         # Explicit settings follow the built-in profile so it cannot override them.
-        args += [f"--hwdec={hwdec}", "--audio=auto" if audio else "--audio=no"]
+        args += [f"--hwdec={hwdec}", "--audio=auto" if audio else "--audio=no", "--mute=no"]
         LOG.info("Starting mpv video output: %s; hwdec=%s; audio=%s", " ".join(output_options), hwdec, audio)
         try:
             # Errors go to the service journal, never silently to DEVNULL.

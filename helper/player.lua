@@ -413,9 +413,6 @@ end
 for _, key in ipairs({'m', 'M'}) do
     mp.add_forced_key_binding(key, 'eposter-menu-' .. key, function() send('M') end)
 end
-for _, key in ipairs({'u', 'U'}) do
-    mp.add_forced_key_binding(key, 'eposter-mute-' .. key, function() send('MUTE') end)
-end
 
 -- Opt-in laptop test. Read only pointer motion inside the mpv window and
 -- sample at the receiver's approximate motion rate.

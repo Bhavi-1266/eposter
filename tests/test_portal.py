@@ -101,7 +101,7 @@ class PortalTests(unittest.TestCase):
             self.assertEqual(portal.device_snapshot(self.root)['playback_state'], 'Unknown')
 
     def test_playback_controls_default_on_and_appear_in_portal(self):
-        keys = ('play_pause_enabled', 'seek_enabled', 'mute_enabled')
+        keys = ('play_pause_enabled', 'seek_enabled')
         for key in keys:
             self.config['display'].pop(key)
         self.path.write_text(json.dumps(self.config))
@@ -114,7 +114,7 @@ class PortalTests(unittest.TestCase):
 
     def test_playback_controls_save_independently_and_legacy_forms_preserve_them(self):
         self.login()
-        for key in ('play_pause_enabled', 'seek_enabled', 'mute_enabled'):
+        for key in ('play_pause_enabled', 'seek_enabled'):
             with self.subTest(key=key):
                 form = self.form() | {key: '0'}
                 self.assertEqual(self.client.post('/save', data=form).status_code, 200)
@@ -124,18 +124,30 @@ class PortalTests(unittest.TestCase):
                 self.assertEqual(json.loads(self.path.read_text())['display'], saved)
                 self.assertEqual(self.client.post('/save', data=self.form() | {key: '1'}).status_code, 200)
                 self.assertIs(json.loads(self.path.read_text())['display'][key], True)
-                for other in ('play_pause_enabled', 'seek_enabled', 'mute_enabled'):
+                for other in ('play_pause_enabled', 'seek_enabled'):
                     if other != key:
                         self.assertIs(saved[other], True)
 
     def test_invalid_playback_controls_do_not_write_settings(self):
         self.login()
         before = self.path.read_bytes()
-        for key in ('play_pause_enabled', 'seek_enabled', 'mute_enabled'):
+        for key in ('play_pause_enabled', 'seek_enabled'):
             response = self.client.post('/save', data=self.form() | {key: 'false'})
             self.assertEqual(response.status_code, 422)
             self.assertIn(key, response.json['fields'])
             self.assertEqual(self.path.read_bytes(), before)
+
+    def test_retired_mute_setting_is_not_displayed_or_saved(self):
+        self.config['display'].update(mute_enabled=False, video_audio=True)
+        self.path.write_text(json.dumps(self.config))
+        self.login()
+        page = self.client.get('/').get_data(as_text=True)
+        self.assertNotIn('name="mute_enabled"', page)
+        response = self.client.post('/save', data=self.form() | {'mute_enabled': '1'})
+        self.assertEqual(response.status_code, 200)
+        saved = json.loads(self.path.read_text())['display']
+        self.assertNotIn('mute_enabled', saved)
+        self.assertIs(saved['video_audio'], True)
 
     def test_previous_portal_field_still_updates_only_screen_number(self):
         self.config['hardware_id'] = 55

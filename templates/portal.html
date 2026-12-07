@@ -81,12 +81,11 @@
         </fieldset>
         <details class="advanced">
           <summary>Playback controls</summary>
-          <p class="help">Each control can be enabled independently. The session clock continues and the next session starts on time.</p>
+          <p class="help">Each control can be enabled independently. Playback sound is on by default. The session clock continues and the next session starts on time.</p>
           <div class="form-grid">
             {% for name, label, help in [
               ('play_pause_enabled', 'Play/pause', 'In Time mode, OK or Space pauses videos and GIFs and shows a pause symbol. Off resumes paused media.'),
-              ('seek_enabled', '5-second seeking', 'Left and Right seek within the visible video and briefly show -5 or +5.'),
-              ('mute_enabled', 'Mute control', 'In Time mode, Mode or U toggles video sound. Off keeps all playback muted. No mute icon is shown.')
+              ('seek_enabled', '5-second seeking', 'Left and Right seek within the visible video and briefly show -5 or +5.')
             ] %}
             <div class="field">
               <label for="{{ name }}">{{ label }}</label>

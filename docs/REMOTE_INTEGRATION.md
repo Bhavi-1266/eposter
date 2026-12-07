@@ -25,8 +25,8 @@ reboot automatically when activation needs it.
 
 After reboot, confirm `presenter_remote.enabled` is `true` and the port is
 `/dev/ttyS6` in `config.json`. The display journal should show that it opened the
-UART. During an active video in Time mode, press OK to test pause and resume,
-or tap Mode (S9) to toggle the audio. Muting shows no on-screen icon.
+UART. During an active video or GIF in Time mode, press OK to pause and resume.
+Sound is on by default; there is no mute control or icon.
 Accepted button presses appear as `Remote button pressed: OK` in the
 `RunThis.py` terminal or the display service journal, even when the display
 mode has no action for that button.
@@ -41,7 +41,7 @@ Focus the player and hold **A** while moving the touchpad. Each press starts
 the red AIM dot at the center of the playback area. Movement uses the same
 rotation, speed, and fade behavior as the remote AIM pointer. Test in
 Time mode, including on the screensaver. **Space** simulates OK during an
-active scheduled video, and **U** simulates Mode. The environment flag also
+active scheduled video or GIF. The environment flag also
 works with the local time-shifted preview launcher.
 
 ## JSON v1 receiver settings
@@ -74,9 +74,9 @@ and `RCFG` on UART. Use `radxa/configure.py` for that firmware.
 - Motion is coalesced, bounded and expired independently of the ordered button
   queue. It drives an mpv ASS cursor inside the application window; no desktop
   pointer injection is used.
-- The controller thread consumes remote events. OK toggles play/pause and
-  Mode (S9) toggles mute only when the selected scheduled path is the video
-  currently visible in mpv. Mute carries over across media changes.
+- The controller thread consumes remote events. OK toggles play/pause only
+  when the selected scheduled video or GIF is currently visible in mpv.
+  Mode (S9) no longer changes the audio.
 - A media transition clears pause state, so the API deadline always changes the
   item on time even if the outgoing video was paused.
 - Display rotation is applied to AIM deltas and coordinates, and the pointer is
