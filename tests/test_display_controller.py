@@ -4,6 +4,7 @@ import threading
 import time
 import unittest
 from datetime import datetime, timezone
+from itertools import product
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -248,6 +249,38 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(self.controller.mode, 'Time')
         self.controller.set_mode.assert_not_called()
 
+    def test_playback_controls_can_be_disabled_independently(self):
+        path = self.root/'talk.mp4'
+        self.controller.choose = Mock(return_value=(path, 400, 'a', '', None))
+        for pause_enabled, seek_enabled, mute_enabled in product((False, True), repeat=3):
+            with self.subTest(pause=pause_enabled, seek=seek_enabled, mute=mute_enabled):
+                self.config['display'].update(play_pause_enabled=pause_enabled,
+                                              seek_enabled=seek_enabled, mute_enabled=mute_enabled)
+                self.controller.apply_config(self.config)
+                self.display.reset_mock()
+                for key in ('OK', 'LEFT', 'RIGHT', 'MODE'):
+                    self.controller.remote_input({'type': 'button', 'key': key}, 200)
+                self.controller.input(['SPACE'], 200)
+                self.controller.input(['MUTE'], 200)
+                self.assertEqual(self.display.toggle_pause.call_count, 2 if pause_enabled else 0)
+                self.assertEqual([call.args for call in self.display.seek_video.call_args_list],
+                                 [(path, -5), (path, 5)] if seek_enabled else [])
+                self.assertEqual(self.display.toggle_mute.call_count, 2 if mute_enabled else 0)
+
+    def test_disabling_controls_resumes_or_mutes_only_when_required(self):
+        self.display.reset_mock()
+        self.config['display']['seek_enabled'] = False
+        self.controller.apply_config(self.config)
+        self.display.reset_pause.assert_not_called()
+        self.display.mute.assert_not_called()
+        self.config['display']['play_pause_enabled'] = False
+        self.controller.apply_config(self.config)
+        self.display.reset_pause.assert_called_once()
+        self.display.mute.assert_not_called()
+        self.config['display']['mute_enabled'] = False
+        self.controller.apply_config(self.config)
+        self.display.mute.assert_called_once()
+
     def test_space_uses_remote_ok_for_video_and_gif_and_ignores_stills(self):
         for extension, calls in (('mp4', 1), ('gif', 1), ('png', 0)):
             self.display.toggle_pause.reset_mock()
@@ -371,6 +404,18 @@ class PreparationTests(unittest.TestCase):
         display.shown = display.requested
         self.assertFalse(display.toggle_mute('/replacement.mp4'))
         display.player.command.assert_called_once_with('set_property', 'mute', False)
+
+    def test_forced_mute_preserves_pause_and_is_idempotent(self):
+        display = Display.__new__(Display)
+        display.lock = threading.Lock()
+        display.muted = False
+        display.paused = True
+        display.player = Mock()
+        display.mute()
+        display.mute()
+        self.assertTrue(display.muted)
+        self.assertTrue(display.paused)
+        display.player.command.assert_called_once_with('set_property', 'mute', True)
 
     def test_bounded_preparation_does_not_modify_originals(self):
         prepared=PreparedImages(self.root)

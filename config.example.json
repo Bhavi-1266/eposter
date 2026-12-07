@@ -27,7 +27,10 @@
     "info_page_seconds": 11,
     "video_hwdec": "auto",
     "video_profile": "default",
-    "video_audio": true
+    "video_audio": true,
+    "play_pause_enabled": true,
+    "seek_enabled": true,
+    "mute_enabled": true
   },
   "presenter_remote": {
     "enabled": true,

@@ -13,6 +13,14 @@ from helper.configuration import migrate_config, normalize_config
 
 
 class ConfigurationTests(unittest.TestCase):
+    def test_playback_control_flags_require_booleans(self):
+        for key in ('play_pause_enabled', 'seek_enabled', 'mute_enabled'):
+            for value in (True, False):
+                self.assertIs(normalize_config({'display': {key: value}})['display'][key], value)
+            for value in ('false', 0, 1, None):
+                with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                    normalize_config({'display': {key: value}})
+
     def test_identity_precedence_zero_and_unknown_settings(self):
         config={'username':'admin','password':'secret','display':{'device_id':9,'custom':True},'ID':55}
         converted=normalize_config(config)

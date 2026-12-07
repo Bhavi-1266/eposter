@@ -79,7 +79,27 @@
         <fieldset id="info-options" class="advanced"><legend>Information directory</legend>
           {{ field('info_page_seconds', 'Page hold (seconds)', settings.display.info_page_seconds, 'number', 'Today’s Screens groups the full schedule by screen number. Pages loop automatically without scrolling.', 3, 60) }}
         </fieldset>
-        <details class="advanced"><summary>Playback controls</summary><p class="help">In Time schedule mode, the paired remote’s OK button pauses and resumes videos and GIFs. A small pause indicator appears at the bottom left. The session clock continues and the next session starts on time.</p></details>
+        <details class="advanced">
+          <summary>Playback controls</summary>
+          <p class="help">Each control can be enabled independently. The session clock continues and the next session starts on time.</p>
+          <div class="form-grid">
+            {% for name, label, help in [
+              ('play_pause_enabled', 'Play/pause', 'In Time mode, OK or Space pauses videos and GIFs and shows a pause symbol. Off resumes paused media.'),
+              ('seek_enabled', '5-second seeking', 'Left and Right seek within the visible video and briefly show -5 or +5.'),
+              ('mute_enabled', 'Mute control', 'In Time mode, Mode or U toggles video sound. Off keeps all playback muted. No mute icon is shown.')
+            ] %}
+            <div class="field">
+              <label for="{{ name }}">{{ label }}</label>
+              <select id="{{ name }}" name="{{ name }}" aria-describedby="{{ name }}-help {{ name }}-error">
+                <option value="1" {% if settings.display[name] %}selected{% endif %}>On</option>
+                <option value="0" {% if not settings.display[name] %}selected{% endif %}>Off</option>
+              </select>
+              <small id="{{ name }}-help" class="help">{{ help }}</small>
+              <small id="{{ name }}-error" class="field-error"></small>
+            </div>
+            {% endfor %}
+          </div>
+        </details>
       </section>
       <section class="card settings-card" id="api-settings">
         <div class="section-heading"><div><h2>Content API</h2><p>Connect the feed that supplies your posters and schedule.</p></div></div>

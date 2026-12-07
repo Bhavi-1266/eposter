@@ -26,7 +26,7 @@ reboot automatically when activation needs it.
 After reboot, confirm `presenter_remote.enabled` is `true` and the port is
 `/dev/ttyS6` in `config.json`. The display journal should show that it opened the
 UART. During an active video in Time mode, press OK to test pause and resume,
-or tap Mode (S9) to toggle the audio and the lower-right mute indicator.
+or tap Mode (S9) to toggle the audio. Muting shows no on-screen icon.
 Accepted button presses appear as `Remote button pressed: OK` in the
 `RunThis.py` terminal or the display service journal, even when the display
 mode has no action for that button.

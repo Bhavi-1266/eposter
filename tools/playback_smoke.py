@@ -402,14 +402,14 @@ def visual_test(args):
         w, h = logical.size
         scale = overlay_scale(screen_size)
         y = round(h-footer_height(screen_size, time_mode=True)-72*scale)
-        for x in (round(28*scale), w-round(70*scale)):
+        for x, visible in ((round(28*scale), True), (w-round(70*scale), False)):
             symbol = logical.crop((x,y,x+round(42*scale),y+round(42*scale)))
-            assert color_mask(symbol, (89,99,106)).getbbox(), 'Missing pause or mute icon'
+            assert bool(color_mask(symbol, (89,99,106)).getbbox()) == visible, 'Pause icon missing or mute icon visible'
 
         show(first, rotation, time_mode=True)
         display.overlay(rotation=rotation, time_mode=True)
         assert player.command('get_property', 'mute') is True
-        assert not display.overlay_state['muted']
+        assert 'muted' not in display.overlay_state
         show(video, rotation, time_mode=True)
         assert player.command('get_property', 'mute') is True
         assert not display.toggle_mute(video)

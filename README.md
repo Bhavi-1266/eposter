@@ -218,7 +218,7 @@ screensaver. The screensaver uses the same footer, showing the active slot's Pap
 ID and countdown while waiting for media, or `--` for both when no slot is active.
 The countdown background is white at 2:30 and above, pale orange
 at 1:00–2:29, and light red below 1:00. During video playback, the pause symbol
-appears at the bottom left and the mute symbol at the bottom right.
+appears at the bottom left. Muting has no on-screen icon.
 Paused GIFs show the same pause symbol.
 [Time mode preview](docs/time-mode-preview.html)
 
@@ -271,6 +271,9 @@ The shipped settings below apply to a fresh copy.
 | `display.info_page_seconds` | `11` | Info page hold in seconds, from 3 to 60. |
 | `display.video_hwdec` | `auto` | mpv decoder preference. Use `no` to test software decoding. Select `rkmpp` on a compatible Rockchip mpv/FFmpeg stack. |
 | `display.video_profile`, `display.video_audio` | `default`, `true` | Player startup settings. The optional `radxa-zero3` profile maps `auto` decoding to `rkmpp`. |
+| `display.play_pause_enabled` | `true` | Enable OK/Space pause and resume in Time mode. Disabling it resumes paused media. |
+| `display.seek_enabled` | `true` | Enable Left/Right five-second video seeking and its brief -5/+5 feedback. |
+| `display.mute_enabled` | `true` | Enable Mode/U video mute control. Disabling it keeps playback muted. |
 | `presenter_remote.enabled`, `presenter_remote.port` | `true`, `/dev/ttyS6` | Integrated remote and station UART. Disable it on stations without a receiver. |
 | `presenter_remote.queue_size`, `presenter_remote.pointer_speed` | `64`, `1.0` | Button queue capacity and AIM movement multiplier. |
 
@@ -345,6 +348,13 @@ handheld firmware must be updated to send S9.
 **Right/Left** seek the visible video forward/backward by 5 seconds, wrapping
 within the same clip. Seeking preserves pause and mute and leaves scheduled
 deadlines unchanged. It is ignored in non-video views and during media changes.
+Each accepted seek briefly shows a fading **-5** badge on the left or **+5** on
+the right. The pause symbol can remain visible while seeking a paused video.
+In the portal's **Display → Playback controls**, play/pause, seeking, and mute
+control have independent On/Off settings, all On by default. Turning play/pause
+off resumes paused media; turning mute control off keeps playback muted. Turning
+mute control back on retains mute until Mode is pressed. These settings apply
+on the next configuration refresh without restarting playback. Muting shows no icon.
 Back and Home can return from staff-selected playback to Time mode. Library
 navigation is a local keyboard, touch, or mouse action. Info mode ignores
 presenter input.

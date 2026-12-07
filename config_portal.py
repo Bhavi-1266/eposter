@@ -33,7 +33,8 @@ DEFAULTS = {
     "wifi": {"ssid1": "", "password1": "", "ssid2": "", "password2": "", "connect_timeout": 20},
     "api": {"poster_api_url": "", "poster_token": "", "request_timeout": 15, "max_media_size_mb": 512},
     "display": {"screen_number": 1, "rotation_degree": 0, "Mode": "Menu", "Auto_Scroll": 5,
-                "cache_refresh": 60, "info_page_seconds": DEFAULT_INFO_PAGE_SECONDS},
+                "cache_refresh": 60, "info_page_seconds": DEFAULT_INFO_PAGE_SECONDS,
+                "play_pause_enabled": True, "seek_enabled": True, "mute_enabled": True},
 }
 
 
@@ -127,6 +128,12 @@ def validate_form(form):
     values["mode"] = form.get("mode")
     if values["mode"] not in ("Time", "Menu", "Scroll", "Info"):
         errors["mode"] = "Choose a supported display mode."
+    for field in ("play_pause_enabled", "seek_enabled", "mute_enabled"):
+        if field in form:
+            if form[field] not in ("0", "1"):
+                errors[field] = "Choose On or Off."
+            else:
+                values[field] = form[field] == "1"
     if "info_page_seconds" in form:
         try:
             values["info_page_seconds"] = int(form["info_page_seconds"])
@@ -185,8 +192,9 @@ def save_config(project_dir, form):
                 "cache_refresh": values["cache_refresh"],
             })
             config["api"].update({key: values[key] for key in ("poster_api_url", "request_timeout", "max_media_size_mb")})
-            if "info_page_seconds" in values:
-                config["display"]["info_page_seconds"] = values["info_page_seconds"]
+            for key in ("info_page_seconds", "play_pause_enabled", "seek_enabled", "mute_enabled"):
+                if key in values:
+                    config["display"][key] = values[key]
             config["wifi"].update({key: values[key] for key in ("ssid1", "ssid2", "connect_timeout")})
             for field, section, key in (("pass1", "wifi", "password1"), ("pass2", "wifi", "password2"), ("poster_token", "api", "poster_token")):
                 if form.get("clear_" + field) == "1":

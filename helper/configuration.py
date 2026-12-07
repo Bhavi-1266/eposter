@@ -13,6 +13,9 @@ def normalize_config(config):
         if section in config and not isinstance(config[section], dict):
             raise ValueError(f"{section} must be an object")
     display = config.setdefault("display", {})
+    for key in ("play_pause_enabled", "seek_enabled", "mute_enabled"):
+        if key in display and not isinstance(display[key], bool):
+            raise ValueError(f"display.{key} must be true or false")
     if "hardware_id" not in config and "ID" in config:
         config["hardware_id"] = config["ID"]
     config.pop("ID", None)

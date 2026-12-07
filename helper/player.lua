@@ -5,6 +5,7 @@ local state = {rotation = 0, footer_left = '', footer_right = '', status = ''}
 local overlay = mp.create_osd_overlay('ass-events')
 local previous = ''
 local board_visible, board_pending, board_started = nil, nil, nil
+local seek_feedback = nil
 
 local function escape(text)
     return tostring(text or ''):gsub('\\', '\\' .. '\239\187\191'):gsub('{', '\\{'):gsub('}', '\\}'):gsub('\n', '\\N')
@@ -272,7 +273,7 @@ local function render()
             text(tx+tw/2,ty+th/2,value,28*scale,'403930',5)
         end
     end
-    -- Read-only playback indicators above the footer.
+    -- Pause indicator above the footer; mute has no on-screen icon.
     if not state.information and not state.screensaver then
         local y = lh-footer_height-72*scale
         local function indicator(x)
@@ -285,12 +286,22 @@ local function render()
             box(x+14*scale,y+12*scale,5*scale,18*scale,'6A6359','00')
             box(x+23*scale,y+12*scale,5*scale,18*scale,'6A6359','00')
         end
-        if state.muted then
-            local x = lw-70*scale
-            indicator(x)
-            local speaker = 'm 2 9 l 6 9 11 4 11 20 6 15 2 15 m 13 9 l 15 7 18 10 21 7 23 9 20 12 23 15 21 17 18 14 15 17 13 15 16 12'
-            lines[#lines+1] = '{' .. tags(x+9*scale,y+9*scale) ..
-                string.format('\\fscx%.2f\\fscy%.2f\\1c&H6A6359&\\p1}', 100*scale,100*scale) .. speaker .. '{\\p0}'
+    end
+    if seek_feedback then
+        local remaining = seek_feedback.expires - mp.get_time()
+        if remaining <= 0 then
+            seek_feedback = nil
+        elseif not state.information and not state.screensaver then
+            local forward = seek_feedback.offset > 0
+            local x, y = lw*(forward and .75 or .25), (lh-footer_height)/2
+            fade = math.floor(255 * math.max(0, 1-remaining/.25))
+            box(x-42*scale,y-42*scale,84*scale,84*scale,'181818','60',42*scale)
+            local arrows = forward and 'm 0 0 l 8 6 0 12 0 0 m 10 0 l 18 6 10 12 10 0'
+                           or 'm 8 0 l 0 6 8 12 8 0 m 18 0 l 10 6 18 12 18 0'
+            lines[#lines+1] = '{' .. tags(x,y-13*scale,5) ..
+                string.format('\\fscx%.2f\\fscy%.2f\\1c&HFFFFFF&\\p1}',100*scale,100*scale) .. arrows .. '{\\p0}'
+            text(x,y+12*scale,forward and '+5' or '-5',26*scale,'FFFFFF',5,true)
+            fade = 0
         end
     end
     if not state.screensaver and state.status and state.status ~= '' then
@@ -338,6 +349,7 @@ mp.register_script_message('eposter-overlay', function(json)
             board_visible=nil; board_pending=nil; board_started=nil
             parsed.information=nil
         end
+        if parsed.information or parsed.screensaver then seek_feedback = nil end
         state = parsed; previous = ''; render()
     end
 end)
@@ -345,7 +357,7 @@ mp.observe_property('osd-dimensions', 'native', function() previous = ''; render
 local next_idle_render = 0
 mp.add_periodic_timer(0.033, function()
     local now = mp.get_time()
-    if board_started or now >= next_idle_render then
+    if board_started or seek_feedback or now >= next_idle_render then
         render()
         next_idle_render = now + .25
     end
@@ -361,8 +373,13 @@ local function apply_seek()
     seek_issued = seek_target
     if not mp.commandv('seek', seek_issued, 'absolute+exact') then clear_seek() end
 end
-mp.register_event('start-file', clear_seek)
-mp.register_event('end-file', clear_seek)
+local function clear_file_seek()
+    clear_seek()
+    seek_feedback = nil
+    render()
+end
+mp.register_event('start-file', clear_file_seek)
+mp.register_event('end-file', clear_file_seek)
 mp.register_event('playback-restart', function()
     if seek_target == nil then return end
     if seek_target ~= seek_issued then
@@ -381,6 +398,10 @@ mp.register_script_message('eposter-seek', function(path, offset)
         or not position or position ~= position or math.abs(position) == math.huge then return end
     seek_target = ((position + offset) % duration + duration) % duration
     if seek_issued == nil then apply_seek() end
+    if seek_target ~= nil then
+        seek_feedback = {offset = offset, expires = mp.get_time()+1}
+        render()
+    end
 end)
 
 local function send(key, x, y)

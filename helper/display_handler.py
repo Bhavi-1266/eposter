@@ -314,15 +314,13 @@ class Display:
 
     def overlay(self, deadline=None, paper_id=None, ip="", status="", rotation=0, menu=False,
                 pointer=None, screen_number=None, information=None, *, time_mode=False, screensaver=False):
-        shown = self.shown
-        muted = self.muted and time_mode and shown is not None and is_video_file(shown[0])
         state = {"deadline": deadline, "rotation": rotation, "status": status,
                  "footer_left": f"Paper ID: {paper_id}" if paper_id is not None else "",
                  "footer_right": ip, "pointer": pointer,
                  "paper_id": str(paper_id) if paper_id is not None else "",
                  "screen_number": str(screen_number) if screen_number is not None else "—",
                  "access_url": f"http://{ip}" if ip else "",
-                 "paused": self.paused and information is None, "muted": muted, "information": information,
+                 "paused": self.paused and information is None, "information": information,
                  "time_mode": time_mode, "screensaver": screensaver}
         if state != self.overlay_state:
             self.player.set_overlay(**state)
@@ -349,6 +347,13 @@ class Display:
                 self.paused = False
                 if self.shown == self.requested:
                     self.player.command("set_property", "pause", False)
+
+    def mute(self):
+        """Keep playback silent when the mute control is disabled."""
+        with self.lock:
+            if not self.muted:
+                self.player.command("set_property", "mute", True)
+                self.muted = True
 
     def toggle_mute(self, path):
         """Toggle audio for the visible video and retain the choice across slots."""

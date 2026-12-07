@@ -166,6 +166,11 @@ class Controller:
         if hwdec != self.applied_hwdec and self.display:
             self.display.player.command("set_property", "hwdec", hwdec)
             self.applied_hwdec = hwdec
+        if self.display:
+            if not settings.get("mute_enabled", True):
+                self.display.mute()
+            if not settings.get("play_pause_enabled", True):
+                self.display.reset_pause()
 
     def change_mode(self, mode):
         try:
@@ -299,6 +304,7 @@ class Controller:
         if kind != "button":
             return
         key = event.get("key")
+        settings = self.config.get("display", {})
         if key == "BACK":
             if self.preview:
                 self.preview = None
@@ -313,6 +319,8 @@ class Controller:
                 self.change_mode("Time")
             return
         if key in ("LEFT", "RIGHT"):
+            if not settings.get("seek_enabled", True):
+                return
             path, _, _, _, menu = self.choose(now)
             if not menu and path and path != self.idle and is_video_file(path):
                 self.display.seek_video(path, 5 if key == "RIGHT" else -5)
@@ -321,6 +329,10 @@ class Controller:
             if self.mode != "Time":
                 # The existing library is screen-wide, not author-scoped. Do
                 # not let a presenter remote open or act on another paper.
+                return
+            if key == "OK" and not settings.get("play_pause_enabled", True):
+                return
+            if key == "MODE" and not settings.get("mute_enabled", True):
                 return
             path, _, _, _, menu = self.choose(now)
             if not menu and path and path != self.idle:
