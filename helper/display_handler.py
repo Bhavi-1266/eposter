@@ -267,6 +267,7 @@ class Display:
         self.preload = None
         self.requested = None
         self.shown = None
+        self.loading = False
         self.error = None
         self.retry_at = 0
         self.rotation = 0
@@ -359,6 +360,19 @@ class Display:
             self.muted = muted
             return muted
 
+    def seek_video(self, path, offset):
+        """Seek only the visible video, without waiting for decoding on this thread."""
+        with self.lock:
+            if (self.loading or self.error or self.shown is None
+                    or self.shown != self.requested or self.shown[0] != str(Path(path))
+                    or not is_video_file(path) or offset not in (-5, 5)):
+                return False
+            try:
+                self.player.command("script-message", "eposter-seek", str(Path(path).resolve()), str(offset))
+            except PlayerError:
+                return False
+            return True
+
     def _set_viewport(self, size, rotation, full_screen=False, time_mode=False):
         key = (size, rotation, full_screen, time_mode)
         if key != self.viewport:
@@ -389,6 +403,7 @@ class Display:
             self.wake.clear()
             with self.lock:
                 job, self.pending = self.pending, None
+                self.loading = job is not None
                 preload = None
                 if job is None:
                     preload, self.preload = self.preload, None
@@ -451,6 +466,8 @@ class Display:
                             self.player.remove_bitmap()
                         except PlayerError:
                             pass
+                    with self.lock:
+                        self.loading = False
             elif preload:
                 try:
                     self.prepared.prepare(*preload)

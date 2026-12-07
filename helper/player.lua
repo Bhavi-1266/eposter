@@ -351,6 +351,38 @@ mp.add_periodic_timer(0.033, function()
     end
 end)
 
+-- Keep every accepted step while mpv decodes a seek. Only one seek is in flight,
+-- so a restart for an earlier target cannot discard later button presses.
+local seek_target, seek_issued = nil, nil
+local function clear_seek()
+    seek_target, seek_issued = nil, nil
+end
+local function apply_seek()
+    seek_issued = seek_target
+    if not mp.commandv('seek', seek_issued, 'absolute+exact') then clear_seek() end
+end
+mp.register_event('start-file', clear_seek)
+mp.register_event('end-file', clear_seek)
+mp.register_event('playback-restart', function()
+    if seek_target == nil then return end
+    if seek_target ~= seek_issued then
+        apply_seek()
+    else
+        clear_seek()
+    end
+end)
+mp.register_script_message('eposter-seek', function(path, offset)
+    offset = tonumber(offset)
+    if (offset ~= 5 and offset ~= -5) or mp.get_property('path') ~= path
+        or not mp.get_property_bool('seekable', false) then return end
+    local duration = mp.get_property_number('duration')
+    local position = seek_target or mp.get_property_number('time-pos')
+    if not duration or duration <= 0 or duration == math.huge or duration ~= duration
+        or not position or position ~= position or math.abs(position) == math.huge then return end
+    seek_target = ((position + offset) % duration + duration) % duration
+    if seek_issued == nil then apply_seek() end
+end)
+
 local function send(key, x, y)
     mp.commandv('script-message', 'eposter-input', key, tostring(x or 0), tostring(y or 0))
 end

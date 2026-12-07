@@ -1,7 +1,7 @@
 # ePoster feature TODOs
 
-Status: Part 1 implemented; validation not run on this device at the user's
-request (low memory). Part 2 is pending.
+Status: Parts 1 and 2 implemented; validation not run on this device at the user's
+request (low memory).
 
 ## 1. Match the screensaver layout to normal video playback
 
@@ -38,23 +38,23 @@ Acceptance checks:
 
 ## 2. Add remote video seeking by 5 seconds with loop wraparound
 
-- [ ] Add remote actions to seek the currently visible video forward or backward
+- [x] Add remote actions to seek the currently visible video forward or backward
   by exactly 5 seconds per accepted button press.
-- [ ] Proposed mapping: Right = forward 5 seconds; Left = backward 5 seconds.
+- [x] Mapping: Right = forward 5 seconds; Left = backward 5 seconds.
   Preserve the existing OK pause/resume, Mode mute, AIM, and Back/Home actions.
-- [ ] Wrap within the same video when seeking across its start or end. Do not
+- [x] Wrap within the same video when seeking across its start or end. Do not
   change to a different paper or playlist item.
-- [ ] Calculate the target from the current playback position and video duration:
+- [x] Calculate the target from the current playback position and video duration:
   `target = ((position + offset) % duration + duration) % duration`, where
   `offset` is `+5` or `-5` seconds and `duration > 0`.
-- [ ] Preserve playing/paused state and mute state after seeking. A paused video
+- [x] Preserve playing/paused state and mute state after seeking. A paused video
   should show the frame at the new position and remain paused.
-- [ ] Keep the scheduled countdown and slot end time independent of video
+- [x] Keep the scheduled countdown and slot end time independent of video
   seeking. The next scheduled item must still start on time.
-- [ ] Ignore seeking when no playable video is visible, including screensaver,
+- [x] Ignore seeking when no playable video is visible, including screensaver,
   still-image, directory, and menu-list views. Safely ignore requests while
   duration is unavailable or zero, or while media is changing.
-- [ ] Ensure repeated valid presses each apply one step, while duplicate remote
+- [x] Ensure repeated valid presses each apply one step, while duplicate remote
   event deliveries do not apply the same step twice.
 
 Wraparound examples for a 60-second video:

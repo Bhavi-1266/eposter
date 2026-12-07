@@ -341,6 +341,9 @@ pointer movements do not accumulate. In Time mode, hold **AIM** to point inside
 the playback area. **OK** toggles pause and **Mode (S9)** toggles mute on the
 visible scheduled video. Mute carries over to the next video. The bundled
 handheld firmware must be updated to send S9.
+**Right/Left** seek the visible video forward/backward by 5 seconds, wrapping
+within the same clip. Seeking preserves pause and mute and leaves scheduled
+deadlines unchanged. It is ignored in non-video views and during media changes.
 Back and Home can return from staff-selected playback to Time mode. Library
 navigation is a local keyboard, touch, or mouse action. Info mode ignores
 presenter input.

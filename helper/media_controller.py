@@ -312,6 +312,11 @@ class Controller:
             if self.mode != "Time":
                 self.change_mode("Time")
             return
+        if key in ("LEFT", "RIGHT"):
+            path, _, _, _, menu = self.choose(now)
+            if not menu and path and path != self.idle and is_video_file(path):
+                self.display.seek_video(path, 5 if key == "RIGHT" else -5)
+            return
         if key in ("OK", "MODE"):
             if self.mode != "Time":
                 # The existing library is screen-wide, not author-scoped. Do
