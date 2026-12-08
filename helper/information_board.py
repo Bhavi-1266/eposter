@@ -1,14 +1,31 @@
 """Public schedule directory and circular pages of grouped screens."""
 from datetime import datetime
 from itertools import groupby
+import os
 from pathlib import Path
+import time
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from helper.json_utils import load_json_file
 from helper.schedule import parse_datetime
 
 DEFAULT_INFO_PAGE_SECONDS = 11
-BOARD_TIMEZONE = ZoneInfo("Asia/Kolkata")
+
+
+def system_timezone():
+    configured = os.environ.get("TZ")
+    source = configured.lstrip(":") if configured is not None else str(Path("/etc/localtime").resolve())
+    _, _, zone = source.partition("/zoneinfo/")
+    if configured is not None and not source.startswith("/"):
+        zone = source
+    if zone:
+        try:
+            return ZoneInfo(zone)
+        except (ValueError, ZoneInfoNotFoundError):
+            pass
+    # Fall back to the system clock's timezone rules when there is no named zone.
+    time.tzset()
+    return None
 
 
 def format_time(value):
@@ -54,19 +71,8 @@ def directory_records(data, api_timezone=None):
         if identity in seen:
             return
         seen.add(identity)
-        # The input timezone and the time shown on the schedule are independent.
-        local_start, local_end = start.astimezone(BOARD_TIMEZONE), end.astimezone(BOARD_TIMEZONE)
-        start_day, end_day = local_start.date(), local_end.date()
-        if start_day == end_day:
-            session_date = f"{start_day:%d %b %Y}"
-        elif start_day.year == end_day.year:
-            session_date = f"{start_day:%d %b}–{end_day:%d %b %Y}"
-        else:
-            session_date = f"{start_day:%d %b %Y}–{end_day:%d %b %Y}"
         records.append(dict(identity=identity, screen=str(screen), paper=paper, author=author,
-                            title=title, start=start.timestamp(), end=end.timestamp(),
-                            start_day=start_day.isoformat(), end_day=end_day.isoformat(), session_date=session_date,
-                            session=f"{format_time(local_start)}–{format_time(local_end)}"))
+                            title=title, start=start.timestamp(), end=end.timestamp()))
 
     for key in ("screens", "booking_slot"):
         groups = data.get(key)
@@ -107,6 +113,7 @@ class InformationBoard:
         self.stamp = None
         self.next_read = 0
         self.notice = "Waiting for schedule"
+        self.timezone = system_timezone()
         self.order_source = None
         self.entries = []
         self.groups = []
@@ -121,12 +128,16 @@ class InformationBoard:
             return
         self.next_read = mono + 1
         try:
+            self.timezone = system_timezone()
             stat = self.path.stat()
-            stamp = stat.st_mtime_ns, stat.st_size, api_timezone
+            input_timezone = api_timezone or (self.timezone.key if self.timezone else None)
+            stamp = stat.st_mtime_ns, stat.st_size, input_timezone
+            if input_timezone is None:
+                stamp += (os.environ.get("TZ"), time.tzname, time.timezone, time.altzone)
             if stamp != self.stamp:
-                records = directory_records(load_json_file(self.path), api_timezone)
+                records = directory_records(load_json_file(self.path), input_timezone)
                 self.records, self.stamp = records, stamp
-            updated = datetime.fromtimestamp(stat.st_mtime, BOARD_TIMEZONE)
+            updated = datetime.fromtimestamp(stat.st_mtime, self.timezone)
             self.notice = f"Saved schedule updated {updated:%d %b %H:%M}"
         except (OSError, ValueError, TypeError, ZoneInfoNotFoundError):
             self.notice = "Schedule unavailable · showing saved entries" if self.records else "Waiting for schedule"
@@ -170,8 +181,10 @@ class InformationBoard:
             self.generation += 1
             animate = True
 
-        today = datetime.fromtimestamp(now, BOARD_TIMEZONE).date()
-        today_key = today.isoformat()
+        local_now = datetime.fromtimestamp(now, self.timezone)
+        if self.timezone is None:
+            local_now = local_now.astimezone()
+        today = local_now.date()
         rows = []
         group_count = 0
         for step in range(len(self.groups)):
@@ -180,9 +193,17 @@ class InformationBoard:
                 break
             group_count += 1
             for index, entry in enumerate(group):
-                row = {key: entry[key] for key in ("screen", "paper", "author", "title", "session")}
-                row["session_date"] = ("" if entry["start_day"] == entry["end_day"] == today_key
-                                       else entry["session_date"])
+                row = {key: entry[key] for key in ("screen", "paper", "author", "title")}
+                start = datetime.fromtimestamp(entry["start"], self.timezone)
+                end = datetime.fromtimestamp(entry["end"], self.timezone)
+                start_day, end_day = start.date(), end.date()
+                if start_day == end_day:
+                    row["session_date"] = "" if start_day == today else f"{start_day:%d %b %Y}"
+                elif start_day.year == end_day.year:
+                    row["session_date"] = f"{start_day:%d %b}–{end_day:%d %b %Y}"
+                else:
+                    row["session_date"] = f"{start_day:%d %b %Y}–{end_day:%d %b %Y}"
+                row["session"] = f"{format_time(start)}–{format_time(end)}"
                 row["screen_span"] = len(group) if index == 0 else 0
                 rows.append(row)
 
@@ -194,4 +215,7 @@ class InformationBoard:
             label = (f"Showing {first}–{end} of {total}" if end <= total
                      else f"Showing {first}–{total} + 1–{end - total} of {total}")
         return dict(rows=rows, date=f"{today:%d %b %Y}", label=label, notice=self.notice, geometry=geometry,
+                    timezone_label=(self.timezone.key.rsplit("/", 1)[-1].replace("_", " ")
+                                    if self.timezone else local_now.tzname() or "Local"),
+                    utc_offset=int(local_now.utcoffset().total_seconds()),
                     generation=self.generation, animate=animate)

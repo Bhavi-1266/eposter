@@ -186,7 +186,7 @@ a nonempty URL set is available. [Feed handling](helper/api_handler.py) · [Cach
 | **Time** | Play the active slot on the assigned screen. Show the screensaver above the same footer between slots and while waiting for the active slot's media. | Uses the active slot's API end time, including while waiting for media. |
 | **Scroll** | Cycle through cached items for the assigned screen. Use `display.Auto_Scroll` as the dwell in seconds, or the active row's `duration_seconds` when supplied. An active deadline can shorten the dwell. | Appears when the selected item has an active API slot. |
 | **Menu** | Browse and preview the assigned screen's cache using the mouse, touch, or keyboard. **Start Schedule** switches the device to Time mode. | Appears only for an active preview slot. A timed preview returns to the library when its slot ends. |
-| **Info** | Display **Today's Screens**, a paginated directory of the full saved feed across all screens. | Shows GMT+5:30 and GMT clocks. |
+| **Info** | Display **Today's Screens**, a paginated directory of the full saved feed across all screens. | Shows the device's local time and GMT. |
 
 The Scroll and Menu library contains available files keyed by media URL and
 paper ID. In Menu, click or press Enter to preview and click or press Escape to
@@ -223,8 +223,11 @@ Paused GIFs show the same pause symbol.
 [Time mode preview](docs/time-mode-preview.html)
 
 Info mode groups sessions by screen and orders sessions by start time. It shows
-the title, author, paper ID, and GMT+5:30 time range. Sessions outside the header
-date show a date, and contact details stay private. Pages advance every
+the title, author, paper ID, and local time range. The header date and session
+times follow the device's system timezone, including daylight saving time.
+The local clock shows the timezone's city when available, or its abbreviation.
+Sessions outside the header date show a date, and contact details stay private.
+Pages advance every
 11 seconds by default. If the saved feed becomes unreadable, the directory
 keeps its last valid entries and shows a notice. The directory and portal
 timestamps reflect the last saved feed change.

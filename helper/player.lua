@@ -109,10 +109,11 @@ local function render()
             local hour = parts.hour % 12
             local value = string.format('%d:%02d %s', hour == 0 and 12 or hour,
                                         parts.min, parts.hour < 12 and 'AM' or 'PM')
-            text(x,g.banner*.24,label,u*(portrait and 1.45 or .85),gold,7,true)
+            local label_size = math.min(u*(portrait and 1.45 or .85), (clock_width-u)/#label/.66)
+            text(x,g.banner*.24,label,label_size,gold,7,true)
             text(x,g.banner*.43,value,clock_size,white,7)
         end
-        clock(lw-gutter-2*clock_width,'GMT+5:30',now+19800)
+        clock(lw-gutter-2*clock_width,info.timezone_label or 'Local',now+(info.utc_offset or 0))
         clock(lw-gutter-clock_width,'GMT',now)
 
         local rows = info.rows or {}
@@ -122,7 +123,7 @@ local function render()
         else
             box(gutter,g.top,available,g.headings,gold,'00')
             local heading_size = u * (portrait and 1.37 or .85)
-            for i, label in ipairs({'SCREEN','PAPER ID','PAPER / AUTHOR','TIME (GMT+5:30)'}) do
+            for i, label in ipairs({'SCREEN','PAPER ID','PAPER / AUTHOR','LOCAL TIME'}) do
                 text(cell(i),g.top+g.headings/2,label,heading_size,navy,4,true)
             end
 

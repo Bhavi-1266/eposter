@@ -1,6 +1,8 @@
 """Directory data, timing, circular pages and retained cache behavior."""
 import json
+import os
 import tempfile
+import time
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
@@ -15,6 +17,13 @@ def slot(paper, start=900, end=2000, **extra):
 
 
 class DirectoryTests(unittest.TestCase):
+    def use_system_timezone(self, name):
+        settings = patch.dict(os.environ, TZ=name)
+        settings.start()
+        time.tzset()
+        self.addCleanup(time.tzset)
+        self.addCleanup(settings.stop)
+
     def test_all_screens_and_legacy_records_are_public_and_deduplicated(self):
         item = slot("0031", email="secret@example.org", mobile="private", eposter_file="private-url")
         rows = directory_records(dict(
@@ -31,8 +40,10 @@ class DirectoryTests(unittest.TestCase):
             data=[None, slot("invalid", end=800, screen_number=1), slot("valid", screen_number=2)]))
         self.assertEqual([r["paper"] for r in rows], ["valid"])
 
-    def test_full_schedule_groups_each_screen_and_displays_kolkata_time(self):
+    def test_full_schedule_groups_each_screen_and_displays_system_time(self):
+        self.use_system_timezone("Africa/Cairo")
         board = InformationBoard("/unused")
+        board.read(0)
         board.records = directory_records(dict(data=[
             slot("tomorrow", start=87400, end=87800, screen_number=2),
             slot("running", screen_number=10),
@@ -42,18 +53,43 @@ class DirectoryTests(unittest.TestCase):
         rows = page["rows"]
         self.assertEqual([(row["screen"], row["paper"], row["screen_span"]) for row in rows],
                          [("1", "later", 1), ("2", "ended", 2), ("2", "tomorrow", 0), ("10", "running", 1)])
-        self.assertEqual(rows[1]["session"], "5:45 AM–5:46 AM")
+        self.assertEqual(rows[1]["session"], "2:15 AM–2:16 AM")
         self.assertEqual(rows[1]["session_date"], "")
         self.assertEqual(rows[2]["session_date"], "02 Jan 1970")
         self.assertEqual(page["date"], "01 Jan 1970")
+        self.assertEqual(page["timezone_label"], "Cairo")
+        self.assertEqual(page["utc_offset"], 7200)
         self.assertEqual(board.page(5000, 1, (1920,1080))["rows"], rows)
 
     def test_api_timezone_applies_before_display_conversion_across_midnight(self):
+        self.use_system_timezone("Africa/Cairo")
+        board = InformationBoard("/unused")
         record = slot("night", screen_number=1) | {
-            "start_date_time": "2026-11-25 18:00:00", "end_date_time": "2026-11-25 19:30:00"}
-        row, = directory_records({"data": [record]}, "UTC")
+            "start_date_time": "2026-11-25 21:30:00", "end_date_time": "2026-11-25 23:00:00"}
+        board.records = directory_records({"data": [record]}, "UTC")
+        page = board.page(datetime(2026, 11, 25, 22, 30, tzinfo=timezone.utc).timestamp(), 0, (1920, 1080))
+        row, = page["rows"]
+        self.assertEqual(page["date"], "26 Nov 2026")
         self.assertEqual(row["session"], "11:30 PM–1:00 AM")
         self.assertEqual(row["session_date"], "25 Nov–26 Nov 2026")
+
+    def test_system_timezone_changes_and_daylight_saving(self):
+        self.use_system_timezone("Africa/Cairo")
+        now = datetime(2026, 7, 1, 22, tzinfo=timezone.utc).timestamp()
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "api_data.json"
+            path.write_text(json.dumps({"data": [slot("summer", now, now + 1800, screen_number=1)]}))
+            board = InformationBoard(path)
+            board.read(0)
+            page = board.page(now, 0, (1920, 1080))
+            self.assertEqual((page["date"], page["utc_offset"]), ("02 Jul 2026", 10800))
+            self.assertEqual(page["rows"][0]["session"], "1:00 AM–1:30 AM")
+
+            with patch.dict(os.environ, TZ="Asia/Kolkata"):
+                board.read(2)
+                page = board.page(now, 2, (1920, 1080))
+                self.assertEqual((page["timezone_label"], page["utc_offset"]), ("Kolkata", 19800))
+                self.assertEqual(page["rows"][0]["session"], "3:30 AM–4:00 AM")
 
     def test_pages_wrap_fill_and_single_page_never_duplicates(self):
         board = InformationBoard("/unused")
