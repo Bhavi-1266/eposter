@@ -7,6 +7,8 @@ from helper import api_handler, cache_handler, wifi_connect
 from helper.configuration import load_config as read_config, migrate_config, normalize_config
 from helper.json_utils import load_json_file, update_json_file
 from helper.schedule import parse_datetime
+from helper.information_board import directory_records
+from helper.qr_cache import sync_qr_cache
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 CONFIG_FILE = SCRIPT_DIR / "config.json"
@@ -132,6 +134,14 @@ def refresh_data_and_cache(poster_token, screen_number, publish=None):
     if publish:
         publish(records, duration)
     cache_handler.sync_cache(records or [])
+    config = load_config()
+    if config.get("display", {}).get("Mode") == "Info":
+        try:
+            directory = directory_records(load_json_file(API_DATA_JSON), config.get("api", {}).get("timezone"))
+            timeout = max(3, int(config.get("api", {}).get("request_timeout", 10)))
+            sync_qr_cache(directory, API_DATA_JSON.parent / "eposter_cache" / "qr", timeout)
+        except (ValueError, TypeError):
+            log("Directory unavailable; keeping cached QR images", "WARNING")
     return records, duration
 
 

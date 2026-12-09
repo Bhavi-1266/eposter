@@ -86,10 +86,13 @@ local function render()
         local navy, gold, white = '723E00', '43B1DE', 'FFFFFF'
         local ink, muted, tint = '2D2925', '6B6156', 'F2F9FC'
         local gutter = lw * (portrait and .04 or .03)
-        local available = lw - 2*gutter
+        local available = lw
         local columns = portrait and {0, .15, .30, .74, 1} or {0, .12, .26, .76, 1}
+        if info.with_qr then
+            columns = portrait and {0, .11, .22, .67, .83, 1} or {0, .09, .18, .68, .86, 1}
+        end
         local padding = portrait and u or .8*u
-        local function cell(index) return gutter + available*columns[index] + padding end
+        local function cell(index) return available*columns[index] + padding end
         local function cell_width(index)
             return available * (columns[index+1] - columns[index]) - 2*padding
         end
@@ -100,10 +103,16 @@ local function render()
         local clock_width = u * (portrait and 19 or 12)
         local clock_size = u * (portrait and 3.6 or 2.2)
         local title_size = u * (portrait and 4.6 or 2.7)
-        local title_width = available - 2*clock_width - 2*u
+        local title_width = lw - 2*gutter - 2*clock_width - 2*u
         title_size = math.min(title_size, title_width / 10)
-        text(gutter,g.banner*.17,'Today’s Screens',title_size,white,7,true)
-        text(gutter,g.banner*.69,info.date,u*(portrait and 2 or 1.13),white,7)
+        local heading = info.with_qr and 'Presentation Schedule' or 'Today’s Screens'
+        if info.with_qr then title_size = math.min(title_size,title_width/#heading/.66) end
+        text(gutter,g.banner*.17,fit(heading,title_width,title_size),title_size,white,7,true)
+        local subtitle = info.date
+        if info.conference and info.conference ~= '' then subtitle = info.conference .. ' · ' .. subtitle end
+        local subtitle_size = u*(portrait and 2 or 1.13)
+        subtitle_size = math.min(subtitle_size, title_width/math.max(1,#subtitle)/.66)
+        text(gutter,g.banner*.69,subtitle,subtitle_size,white,7)
         local function clock(x, label, timestamp)
             local parts = os.date('!*t', timestamp)
             local hour = parts.hour % 12
@@ -121,10 +130,13 @@ local function render()
             text(lw/2,lh/2-24*scale,'No presentations scheduled.',32*scale,navy,5,false)
             text(lw/2,lh/2+24*scale,'Sessions from all screens appear here.',18*scale,muted,5)
         else
-            box(gutter,g.top,available,g.headings,gold,'00')
+            box(0,g.top,available,g.headings,gold,'00')
             local heading_size = u * (portrait and 1.37 or .85)
-            for i, label in ipairs({'SCREEN','PAPER ID','PAPER / AUTHOR','LOCAL TIME'}) do
-                text(cell(i),g.top+g.headings/2,label,heading_size,navy,4,true)
+            local headings = info.with_qr and {'SCREEN','PAPER ID','PAPER TITLE','DATE / LOCAL TIME','BOOK SLOT'}
+                             or {'SCREEN','PAPER ID','PAPER / AUTHOR','LOCAL TIME'}
+            for i, label in ipairs(headings) do
+                local size = math.min(heading_size,cell_width(i)/#label/.66)
+                text(cell(i),g.top+g.headings/2,label,size,navy,4,true)
             end
 
             fade = page_fade
@@ -135,8 +147,8 @@ local function render()
                 if row.screen_span > 0 then
                     striped = not striped
                     local group_height = g.row_height*row.screen_span
-                    if striped then box(gutter,y,available,group_height,tint,'00') end
-                    local center_x = gutter + available*columns[2]/2
+                    if striped then box(0,y,available,group_height,tint,'00') end
+                    local center_x = available*columns[2]/2
                     local center_y = y + group_height/2
                     local badge_width = u * (portrait and 8.2 or 5.1)
                     local badge_height = u * (portrait and 6 or 3.5)
@@ -151,10 +163,40 @@ local function render()
                 local paper_size = u * (portrait and 2.4 or 1.2)
                 text(cell(2),cy,fit(row.paper,cell_width(2),paper_size),paper_size,ink,4)
                 local title_font = u * (portrait and 2.4 or 1.2)
+                if info.with_qr then title_font = title_font * .8075 end
                 local author_font = u * (portrait and 1.95 or 1)
                 local title = fit(row.title,cell_width(3),title_font)
                 local author = fit(row.author,cell_width(3),author_font)
-                if portrait and title ~= row.title then
+                if info.with_qr then
+                    -- Wrap the complete title, reducing size only when necessary.
+                    local function wrap(value, size)
+                        local wrapped, line = {}, ''
+                        for word in tostring(value):gmatch('%S+') do
+                            local candidate = line == '' and word or line .. ' ' .. word
+                            if line ~= '' and fit(candidate,cell_width(3),size) ~= candidate then
+                                wrapped[#wrapped+1] = line
+                                line = word
+                            else line = candidate end
+                        end
+                        if line ~= '' then wrapped[#wrapped+1] = line end
+                        return wrapped
+                    end
+                    local wrapped = wrap(row.title,title_font)
+                    local author_height = row.author ~= '' and author_font*1.5 or 0
+                    local space = g.row_height-2*u-author_height
+                    while #wrapped*title_font*1.3 > space and title_font > u*.8 do
+                        title_font = title_font*.94
+                        wrapped = wrap(row.title,title_font)
+                    end
+                    local line_height = title_font*1.3
+                    local first_y = cy-(#wrapped-1)*line_height/2-author_height/2
+                    for j, line in ipairs(wrapped) do
+                        text(cell(3),first_y+(j-1)*line_height,line,title_font,ink,4,true)
+                    end
+                    if row.author ~= '' then
+                        text(cell(3),first_y+#wrapped*line_height,author,author_font,muted,4)
+                    end
+                elseif portrait and title ~= row.title then
                     local prefix = title:gsub('…$', '')
                     local first = prefix:match('^(.*)%s+%S*$') or prefix
                     local rest = row.title:sub(#first+1):gsub('^%s+', '')
@@ -167,6 +209,37 @@ local function render()
                     text(cell(3),cy+gap,author,author_font,muted,4)
                 end
 
+                if info.with_qr then
+                    local time_size = u*(portrait and 1.9 or 1.15)
+                    local date_size = math.min(u*(portrait and 1.65 or 1),cell_width(4)/12/.66)
+                    local dates = row.date_lines or {row.session_date}
+                    if #dates > 1 then date_size = math.min(date_size,cell_width(4)/14/.66) end
+                    for j, date in ipairs(dates) do
+                        text(cell(4),cy-2*u+(j-1)*date_size*1.2,date,date_size,muted,4)
+                    end
+                    text(cell(4),cy+u*.5,row.start_time,time_size,navy,4,true)
+                    text(cell(4),cy+u*2.5,'– ' .. row.end_time,time_size,navy,4,true)
+                    local qr = row.qr
+                    if qr and qr ~= utils.null then
+                        local module = math.floor(math.min(cell_width(5),g.row_height-2*u)/(qr.size+8))
+                        if module >= 1 then
+                            local side = (qr.size+8)*module
+                            local x = math.floor(cell(5)+(cell_width(5)-side)/2+.5)
+                            local yq = math.floor(cy-side/2+.5)
+                            box(x,yq,side,side,white,'00')
+                            local paths = {}
+                            for _, run in ipairs(qr.runs) do
+                                local left, top = (run[1]+4)*module, (run[2]+4)*module
+                                local right, bottom = left+run[3]*module, top+module
+                                paths[#paths+1] = string.format('m %d %d l %d %d %d %d %d %d',
+                                    left,top,right,top,right,bottom,left,bottom)
+                            end
+                            lines[#lines+1] = '{' .. tags(x,yq) .. '\\1c&H000000&\\p1}' .. table.concat(paths,' ') .. '{\\p0}'
+                        end
+                    else
+                        text(cell(5)+cell_width(5)/2,cy,'QR unavailable',u*(portrait and 1.4 or .8),muted,5)
+                    end
+                else
                 local time_size = u * (portrait and 2 or 1.2)
                 local time_chars = #(row.session:gsub('–','-'))
                 time_size = math.min(time_size, cell_width(4)/math.max(1,time_chars)/.64)
@@ -175,6 +248,7 @@ local function render()
                 if date_gap > 0 then
                     local date_size = u*(portrait and 1.55 or .86)
                     text(cell(4),cy+date_gap,fit(row.session_date,cell_width(4),date_size),date_size,muted,4)
+                end
                 end
             end
             fade = 0

@@ -226,11 +226,36 @@ Info mode groups sessions by screen and orders sessions by start time. It shows
 the title, author, paper ID, and local time range. The header date and session
 times follow the device's system timezone, including daylight saving time.
 The local clock shows the timezone's city when available, or its abbreviation.
-Sessions outside the header date show a date, and contact details stay private.
+Every session shows its date, and contact details stay private.
 Pages advance every
 11 seconds by default. If the saved feed becomes unreadable, the directory
 keeps its last valid entries and shows a notice. The directory and portal
 timestamps reflect the last saved feed change.
+
+Info also accepts the `display-paper` feed: `conference.name`,
+`screens[].screen_id`, and `screens[].papers[]` with `paper_id`, `paper_title`,
+`start_time`, `end_time`, and `qr_code`. It shows every screen and session,
+including future dates. This layout keeps the navy banner and gold screen
+groups, adds a QR column, and wraps titles in taller rows. The conference name
+appears in the banner. Dates are taken from the feed, never shifted to an event
+day automatically. There is no author column when the feed supplies no authors.
+
+To use this branch for the event, select **Info** in the configuration portal
+and set the Poster API URL to
+`https://myeposter.com/api/v1/fzez5pjren/display-paper`. Leave the token empty
+unless the API requires one. Set the device timezone to the event's timezone;
+`api.timezone` can separately specify how to interpret the feed's offset-free
+timestamps. The response inspected on 9 December 2026 contains sessions dated
+9 December 2026; check that the API has the intended event schedule before use.
+This directory feed has no poster media URLs and is intended for Info mode.
+
+QR images download in the background to `eposter_cache/qr/` and remain available
+offline after their first successful download. The API's black-and-white,
+module-grid SVG format is rendered with a four-module white quiet zone and
+integer-sized modules. Missing, invalid, or unsupported QR images display
+“QR unavailable” and retry on the next cache refresh. Session details remain
+visible during downloads and failures. QR images are cached by URL, so a
+replacement image should use a new URL (or its cached file must be removed).
 
 ### Rendering and transitions
 

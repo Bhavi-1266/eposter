@@ -40,6 +40,40 @@ class DirectoryTests(unittest.TestCase):
             data=[None, slot("invalid", end=800, screen_number=1), slot("valid", screen_number=2)]))
         self.assertEqual([r["paper"] for r in rows], ["valid"])
 
+    def test_display_paper_feed_dates_conference_qr_and_all_screens(self):
+        self.use_system_timezone("Asia/Kolkata")
+        paper = {"paper_id": "0031", "paper_title": "Sensor research", "start_time": "2026-12-11 10:00:00",
+                 "end_time": "2026-12-11 10:05:00", "qr_code": "https://example.test/qr.svg"}
+        data = {"status": True, "conference": {"id": 14, "name": "IEEE SENSORS@25"},
+                "screens": [{"screen_id": i, "papers": [paper]} for i in range(1, 14)]}
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "api_data.json"
+            path.write_text(json.dumps(data))
+            board = InformationBoard(path)
+            board.read(0, "Asia/Kolkata")
+            seen = set()
+            for step in range(8):
+                page = board.page(datetime(2026, 12, 11, tzinfo=timezone.utc).timestamp(), step*11, (1920, 1080))
+                self.assertEqual(page["conference"], "IEEE SENSORS@25")
+                self.assertTrue(page["with_qr"])
+                for row in page["rows"]:
+                    seen.add(row["screen"])
+                    self.assertEqual(row["session_date"], "11 Dec 2026")
+                    self.assertEqual(row["session"], "10:00 AM–10:05 AM")
+                    self.assertEqual(row["author"], "")
+                    self.assertIsNone(row["qr"])
+            self.assertEqual(seen, {str(i) for i in range(1, 14)})
+            from helper.qr_cache import svg_qr, qr_path
+            from helper.json_utils import atomic_write_json
+            qr = svg_qr((Path(__file__).parent / "fixtures/display-paper-qr.svg").read_bytes())
+            atomic_write_json(qr_path(Path(root)/"eposter_cache/qr", paper["qr_code"]), qr)
+            board.read(1, "Asia/Kolkata")
+            self.assertEqual(board.page(0, 1, (1920, 1080))["rows"][0]["qr"], qr)
+            path.write_text('{"status":false}')
+            board.read(2)
+            self.assertEqual(board.conference, "IEEE SENSORS@25")
+            self.assertEqual(board.page(0, 2, (1080, 1920))["rows"][0]["qr"], qr)
+
     def test_full_schedule_groups_each_screen_and_displays_system_time(self):
         self.use_system_timezone("Africa/Cairo")
         board = InformationBoard("/unused")
@@ -54,7 +88,7 @@ class DirectoryTests(unittest.TestCase):
         self.assertEqual([(row["screen"], row["paper"], row["screen_span"]) for row in rows],
                          [("1", "later", 1), ("2", "ended", 2), ("2", "tomorrow", 0), ("10", "running", 1)])
         self.assertEqual(rows[1]["session"], "2:15 AM–2:16 AM")
-        self.assertEqual(rows[1]["session_date"], "")
+        self.assertEqual(rows[1]["session_date"], "01 Jan 1970")
         self.assertEqual(rows[2]["session_date"], "02 Jan 1970")
         self.assertEqual(page["date"], "01 Jan 1970")
         self.assertEqual(page["timezone_label"], "Cairo")
