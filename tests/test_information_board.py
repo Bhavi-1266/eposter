@@ -143,7 +143,7 @@ class DirectoryTests(unittest.TestCase):
                     self.assertEqual([int(r["paper"]) for r in pages[3]["rows"]], list(range(5,15)))
                     self.assertTrue(pages[2]["animate"])
 
-    def test_page_hold_and_screen_groups_only_split_when_too_large(self):
+    def test_page_hold_and_screen_groups_split_to_fill_every_row(self):
         board = InformationBoard("/unused")
         geometry = dict(capacity=5, top=100, headings=40, meta=40, row_height=80)
         board.records = directory_records({"data": [
@@ -157,14 +157,92 @@ class DirectoryTests(unittest.TestCase):
             self.assertTrue(second["animate"])
             self.assertEqual([r["screen_span"] for r in second["rows"]], [5, 0, 0, 0, 0])
             third = board.page(1000, 22, (1920,1080))
-            self.assertEqual([r["paper"] for r in third["rows"]], ["3-5", "3-6", "4-0", "4-1"])
-            self.assertEqual([r["screen_span"] for r in third["rows"]], [2, 0, 2, 0])
+            self.assertEqual([r["paper"] for r in third["rows"]], ["3-5", "3-6", "4-0", "4-1", "1-0"])
+            self.assertEqual([r["screen_span"] for r in third["rows"]], [2, 0, 2, 0, 1])
+            self.assertEqual(third["label"], "Showing 11–14 + 1–1 of 14")
+            fourth = board.page(1000, 33, (1920,1080))
+            self.assertEqual(fourth["rows"][0]["paper"], "1-1")
+            self.assertEqual(fourth["rows"][0]["screen_span"], 1)
+
+    def test_portrait_fills_content_area_and_repeats_split_screen_badge(self):
+        board = InformationBoard("/unused")
+        board.with_qr = True
+        board.records = directory_records({"data": [
+            slot(f"{screen}-{i}", screen_number=screen)
+            for screen in range(1, 9) for i in range(2)]})
+        first = board.page(1000, 0, (1080,1920))
+        second = board.page(1000, 11, (1080,1920))
+        count = len(first["rows"])
+        self.assertGreater(count, 7)
+        self.assertEqual([r["screen_span"] for r in first["rows"]], [2,0]*(count//2)+[1])
+        self.assertEqual(first["rows"][-1]["paper"], f"{count//2+1}-0")
+        self.assertEqual(second["rows"][0]["paper"], f"{count//2+1}-1")
+        self.assertEqual(second["rows"][0]["screen_span"], 1)
+        self.assertEqual(len(second["rows"]), count)
+        self.assertEqual(len({r["paper"] for r in second["rows"]}), count)
+        for page in (first, second):
+            self.assertEqual(sum(row["height"] for row in page["rows"]), page["geometry"]["content_height"])
+
+    def test_page_count_adapts_to_content_and_never_duplicates_small_feeds(self):
+        board = InformationBoard("/unused")
+        board.with_qr = True
+        def records(title, count=20):
+            return directory_records({"data": [slot(str(i), screen_number=1) | {"paper_title": title}
+                                               for i in range(count)]})
+        board.records = records("Short title")
+        short = board.page(1000, 0, (1080,1920))
+        board.records = records("Long scientific research title with detailed methodology " * 5)
+        long = board.page(1000, 1, (1080,1920))
+        self.assertLess(len(long["rows"]), len(short["rows"]))
+        self.assertTrue(board.page(1000, 12, (1080,1920))["animate"])
+        for page in (short, long):
+            self.assertEqual(sum(row["height"] for row in page["rows"]), page["geometry"]["content_height"])
+            for row in page["rows"]:
+                self.assertLessEqual(len(row["title_lines"])*row["title_font"]*1.3,
+                                     row["height"]-2*page["geometry"]["unit"])
+        board.records = records("Only two papers", 2)
+        small = board.page(1000, 13, (1080,1920))
+        self.assertEqual(len(small["rows"]), 2)
+        self.assertEqual(sum(row["height"] for row in small["rows"]), small["geometry"]["content_height"])
+        self.assertFalse(board.page(1000, 24, (1080,1920))["animate"])
+
+    def test_mixed_title_lengths_have_different_row_heights_and_fit_footer(self):
+        board = InformationBoard("/unused")
+        board.with_qr = True
+        board.records = directory_records({"data": [
+            slot(str(i), screen_number=i//2) | {"paper_title": "short" if i%2 else "Research title "*17}
+            for i in range(24)]})
+        seen = set()
+        for step in range(8):
+            page = board.page(1000, step*11, (1080,1920))
+            rows = page["rows"]
+            seen.update(row["paper"] for row in rows)
+            self.assertGreater(len({row["height"] for row in rows}), 1)
+            self.assertEqual(sum(row["height"] for row in rows), page["geometry"]["content_height"])
+            self.assertEqual(sum(row["screen_height"] for row in rows), page["geometry"]["content_height"])
+        self.assertEqual(len(seen), 24)
+
+    def test_refresh_and_resize_keep_first_visible_paper_when_possible(self):
+        board = InformationBoard("/unused")
+        board.with_qr = True
+        data = {"data": [slot(str(i), screen_number=1) for i in range(20)]}
+        board.records = directory_records(data)
+        board.page(1000, 0, (1080,1920))
+        before = board.page(1000, 11, (1080,1920))
+        board.records = directory_records(data)
+        refreshed = board.page(1000, 12, (1080,1920))
+        resized = board.page(1000, 13, (1920,1080))
+        self.assertEqual(refreshed["rows"][0]["paper"], before["rows"][0]["paper"])
+        self.assertEqual(resized["rows"][0]["paper"], before["rows"][0]["paper"])
 
     def test_geometry_fits_and_does_not_depend_on_list_length(self):
         for size in ((1920,1080),(1080,1920),(3840,2160),(960,540)):
-            g = board_geometry(size)
-            footer=round(48*max(.75,min(size)/1080))
-            self.assertLessEqual(g["top"]+g["headings"]+g["row_height"]*g["capacity"]+g["meta"]+footer,size[1])
+            for with_qr in (False, True):
+                g = board_geometry(size, with_qr)
+                footer=round(48*max(.75,min(size)/1080))
+                used = g["top"]+g["headings"]+g["row_height"]*g["capacity"]+g["meta"]+footer
+                self.assertLessEqual(used,size[1])
+                self.assertLess(size[1]-used,g["row_height"])
 
     def test_invalid_cache_retains_last_good_entries_but_valid_empty_clears(self):
         with tempfile.TemporaryDirectory() as root:

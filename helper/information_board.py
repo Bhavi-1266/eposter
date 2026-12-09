@@ -1,6 +1,7 @@
 """Public schedule directory and circular pages of grouped screens."""
 from datetime import datetime
 from itertools import groupby
+import math
 import os
 from pathlib import Path
 import time
@@ -100,13 +101,82 @@ def board_geometry(size, with_qr=False):
     footer = round(48 * max(.75, min(size) / 1080))
     banner = round(unit * (15 if portrait else 8.75))
     top = banner + round(unit * (2 if portrait else 1))
+    if with_qr:
+        banner = round(banner * .9)
+        top = banner
     headings = round(unit * (8 if portrait else 3.2))
     meta = round(unit * (5.8 if portrait else 3.3))
     available = max(1, height - footer - top - headings - meta)
-    row_min = unit * ((19 if portrait else 8.5) if with_qr else (11.5 if portrait else 4.7))
+    row_min = unit * (11.5 if portrait else 4.7)
     capacity = max(1, int(available / row_min))
-    return dict(unit=unit, banner=banner, top=top, headings=headings, meta=meta,
-                capacity=capacity, row_height=available // capacity)
+    row_height = available // capacity
+    geometry = dict(unit=unit, banner=banner, top=top, headings=headings, meta=meta,
+                    capacity=capacity, row_height=row_height, content_height=available)
+    if with_qr:
+        padding = unit * (1 if portrait else .8)
+        qr_max_side = min(width * (.17 if portrait else .14) - 2*padding,
+                          unit * (14 if portrait else 6))
+        # Size each row from its wrapped title and QR, rather than a page count.
+        geometry.update(title_width=width * (.45 if portrait else .50) - 2*padding,
+                        title_font=unit * (2.4 if portrait else 1.2) * .8075,
+                        author_font=unit * (1.95 if portrait else 1), qr_max_side=max(1, qr_max_side),
+                        time_height=unit * (4.5 + ((1.9 + 1.65) if portrait else (1.15 + 1)) / 2),
+                        badge_height=unit * (6 if portrait else 3.5))
+    return geometry
+
+
+def title_lines(value, width, font):
+    """Wrap with the same conservative character width used by the Lua renderer."""
+    limit = max(1, math.floor(width / (font * .66)))
+    lines, line = [], ""
+    for word in value.split():
+        if line and len(line) + 1 + len(word) > limit:
+            lines.append(line)
+            line = ""
+        while len(word) > limit:
+            lines.append(word[:limit])
+            word = word[limit:]
+        if word:
+            line = f"{line} {word}" if line else word
+    if line:
+        lines.append(line)
+    return lines
+
+
+def content_row(entry, geometry):
+    u = geometry["unit"]
+    font = geometry["title_font"]
+    lines = title_lines(entry["title"], geometry["title_width"], font)
+    author_height = geometry["author_font"] * 1.5 if entry["author"] else 0
+    modules = (entry.get("qr") or {}).get("size", 29) + 8
+    qr_side = max(1, int(geometry["qr_max_side"] / modules)) * modules
+    content_height = max(len(lines)*font*1.3 + author_height, qr_side,
+                         geometry["time_height"], geometry["badge_height"])
+    return dict(title_lines=lines, title_font=font, qr_side=qr_side,
+                height=min(geometry["content_height"], math.ceil(content_height + 2*u)))
+
+
+def page_entries(entries, offset, geometry, with_qr):
+    """Pack complete rows in order; spread spare height across visible rows."""
+    visible = []
+    used = 0
+    for step in range(len(entries)):
+        entry = dict(entries[(offset + step) % len(entries)])
+        if with_qr:
+            entry.update(content_row(entry, geometry))
+            if visible and used + entry["height"] > geometry["content_height"]:
+                break
+            used += entry["height"]
+        else:
+            if len(visible) == geometry["capacity"]:
+                break
+            entry["height"] = geometry["row_height"]
+        visible.append(entry)
+    if with_qr and visible:
+        extra, remainder = divmod(geometry["content_height"] - used, len(visible))
+        for index, entry in enumerate(visible):
+            entry["height"] += extra + (index < remainder)
+    return visible
 
 
 class InformationBoard:
@@ -119,7 +189,6 @@ class InformationBoard:
         self.timezone = system_timezone()
         self.order_source = None
         self.entries = []
-        self.groups = []
         self.offset = 0
         self.next_offset = 0
         self.next_page = 0
@@ -128,6 +197,7 @@ class InformationBoard:
         self.conference = ""
         self.with_qr = False
         self.qr_generation = 0
+        self.has_more = False
 
     def read(self, mono, api_timezone=None):
         if mono < self.next_read:
@@ -162,40 +232,27 @@ class InformationBoard:
                     entry["qr"] = qr
                     self.qr_generation += 1
 
-    def rebuild_groups(self, capacity):
-        anchor = self.groups[self.offset][1][0]["identity"] if self.groups else None
+    def rebuild_entries(self):
+        anchor = self.entries[self.offset]["identity"] if self.entries else None
         if self.order_source is not self.records:
             self.entries = sorted(self.records, key=lambda row: (row["screen"].zfill(12), row["screen"],
                                                                  row["start"], row["end"], row["paper"]))
             self.order_source = self.records
 
-        groups = []
-        first = 0
-        offset = 0
-        for _, records in groupby(self.entries, key=lambda row: row["screen"]):
-            sessions = list(records)
-            # Split a screen only when its sessions cannot fit on one page.
-            for start in range(0, len(sessions), capacity):
-                chunk = sessions[start:start + capacity]
-                if anchor is not None and any(row["identity"] == anchor for row in chunk):
-                    offset = len(groups)
-                groups.append((first, chunk))
-                first += len(chunk)
-        self.groups = groups
-        self.offset = offset if len(self.entries) > capacity else 0
+        offset = next((index for index, row in enumerate(self.entries) if row["identity"] == anchor), 0)
+        self.offset = offset
 
     def page(self, now, mono, size, hold=DEFAULT_INFO_PAGE_SECONDS):
         geometry = board_geometry(size, self.with_qr)
-        capacity = geometry["capacity"]
         layout = size, hold, self.with_qr, self.qr_generation
         total = len(self.records)
         animate = False
         if self.order_source is not self.records or layout != self.layout:
-            self.rebuild_groups(capacity)
+            self.rebuild_entries()
             self.layout = layout
             self.next_page = mono + hold
             self.generation += 1
-        elif total > capacity and mono >= self.next_page:
+        elif self.has_more and mono >= self.next_page:
             self.offset = self.next_offset
             self.next_page = mono + hold
             self.generation += 1
@@ -206,12 +263,15 @@ class InformationBoard:
             local_now = local_now.astimezone()
         today = local_now.date()
         rows = []
-        group_count = 0
-        for step in range(len(self.groups)):
-            _, group = self.groups[(self.offset + step) % len(self.groups)]
-            if len(rows) + len(group) > capacity:
-                break
-            group_count += 1
+        # Fill the page first, then merge screen badges within its visible rows.
+        # A screen may continue on the next page with a fresh badge.
+        visible = page_entries(self.entries, self.offset, geometry, self.with_qr)
+        self.has_more = len(visible) < total
+        if not self.has_more and self.offset:
+            self.offset = 0
+            visible = page_entries(self.entries, 0, geometry, self.with_qr)
+        for _, entries in groupby(visible, key=lambda row: row["screen"]):
+            group = list(entries)
             for index, entry in enumerate(group):
                 row = {key: entry[key] for key in ("screen", "paper", "author", "title")}
                 start = datetime.fromtimestamp(entry["start"], self.timezone)
@@ -228,13 +288,17 @@ class InformationBoard:
                                      [f"{start_day:%d %b %Y}", f"– {end_day:%d %b %Y}"])
                 row["start_time"], row["end_time"] = format_time(start), format_time(end)
                 row["qr"] = entry.get("qr")
+                row["height"] = entry["height"]
+                if self.with_qr:
+                    row.update({key: entry[key] for key in ("title_lines", "title_font", "qr_side")})
                 row["screen_span"] = len(group) if index == 0 else 0
+                row["screen_height"] = sum(item["height"] for item in group) if index == 0 else 0
                 rows.append(row)
 
-        self.next_offset = (self.offset + group_count) % len(self.groups) if self.groups else 0
+        self.next_offset = (self.offset + len(rows)) % total if total else 0
         label = "0 sessions"
         if rows:
-            first = self.groups[self.offset][0] + 1
+            first = self.offset + 1
             end = first + len(rows) - 1
             label = (f"Showing {first}–{end} of {total}" if end <= total
                      else f"Showing {first}–{total} + 1–{end - total} of {total}")

@@ -106,7 +106,7 @@ local function render()
         local title_width = lw - 2*gutter - 2*clock_width - 2*u
         title_size = math.min(title_size, title_width / 10)
         local heading = info.with_qr and 'Presentation Schedule' or 'Today’s Screens'
-        if info.with_qr then title_size = math.min(title_size,title_width/#heading/.66) end
+        if info.with_qr then title_size = math.min(title_size,title_width/#heading/.66) * .9 end
         text(gutter,g.banner*.17,fit(heading,title_width,title_size),title_size,white,7,true)
         local subtitle = info.date
         if info.conference and info.conference ~= '' then subtitle = info.conference .. ' · ' .. subtitle end
@@ -141,12 +141,15 @@ local function render()
 
             fade = page_fade
             local striped = false
+            local row_y = g.top + g.headings
             for i, row in ipairs(rows) do
-                local y = g.top + g.headings + (i-1)*g.row_height
-                local cy = y + g.row_height/2
+                local row_height = row.height or g.row_height
+                local y = row_y
+                local cy = y + row_height/2
+                row_y = row_y + row_height
                 if row.screen_span > 0 then
                     striped = not striped
-                    local group_height = g.row_height*row.screen_span
+                    local group_height = row.screen_height or row_height*row.screen_span
                     if striped then box(0,y,available,group_height,tint,'00') end
                     local center_x = available*columns[2]/2
                     local center_y = y + group_height/2
@@ -168,26 +171,12 @@ local function render()
                 local title = fit(row.title,cell_width(3),title_font)
                 local author = fit(row.author,cell_width(3),author_font)
                 if info.with_qr then
-                    -- Wrap the complete title, reducing size only when necessary.
-                    local function wrap(value, size)
-                        local wrapped, line = {}, ''
-                        for word in tostring(value):gmatch('%S+') do
-                            local candidate = line == '' and word or line .. ' ' .. word
-                            if line ~= '' and fit(candidate,cell_width(3),size) ~= candidate then
-                                wrapped[#wrapped+1] = line
-                                line = word
-                            else line = candidate end
-                        end
-                        if line ~= '' then wrapped[#wrapped+1] = line end
-                        return wrapped
-                    end
-                    local wrapped = wrap(row.title,title_font)
+                    -- Python packs rows using these exact wrapped lines and sizes.
+                    local wrapped = row.title_lines or {row.title}
+                    title_font = row.title_font or title_font
                     local author_height = row.author ~= '' and author_font*1.5 or 0
-                    local space = g.row_height-2*u-author_height
-                    while #wrapped*title_font*1.3 > space and title_font > u*.8 do
-                        title_font = title_font*.94
-                        wrapped = wrap(row.title,title_font)
-                    end
+                    local space = row_height-2*u-author_height
+                    title_font = math.min(title_font, space/math.max(1,#wrapped)/1.3)
                     local line_height = title_font*1.3
                     local first_y = cy-(#wrapped-1)*line_height/2-author_height/2
                     for j, line in ipairs(wrapped) do
@@ -221,7 +210,7 @@ local function render()
                     text(cell(4),cy+u*2.5,'– ' .. row.end_time,time_size,navy,4,true)
                     local qr = row.qr
                     if qr and qr ~= utils.null then
-                        local module = math.floor(math.min(cell_width(5),g.row_height-2*u)/(qr.size+8))
+                        local module = math.floor(math.min(cell_width(5),row_height-2*u,row.qr_side or g.qr_max_side)/(qr.size+8))
                         if module >= 1 then
                             local side = (qr.size+8)*module
                             local x = math.floor(cell(5)+(cell_width(5)-side)/2+.5)

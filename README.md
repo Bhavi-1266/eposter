@@ -222,7 +222,9 @@ appears at the bottom left. Playback sound is on by default, with no mute contro
 Paused GIFs show the same pause symbol.
 [Time mode preview](docs/time-mode-preview.html)
 
-Info mode groups sessions by screen and orders sessions by start time. It shows
+Info mode groups sessions by screen and orders sessions by start time. Pages
+contain as many papers as fit, splitting a screen's sessions across pages
+when needed and repeating its screen number on the next page. The directory shows
 the title, author, paper ID, and local time range. The header date and session
 times follow the device's system timezone, including daylight saving time.
 The local clock shows the timezone's city when available, or its abbreviation.
@@ -236,7 +238,9 @@ Info also accepts the `display-paper` feed: `conference.name`,
 `screens[].screen_id`, and `screens[].papers[]` with `paper_id`, `paper_title`,
 `start_time`, `end_time`, and `qr_code`. It shows every screen and session,
 including future dates. This layout keeps the navy banner and gold screen
-groups, adds a QR column, and wraps titles in taller rows. The conference name
+groups, adds a QR column, and wraps titles. Row heights follow the title and QR
+content, so the paper count can vary between pages. Remaining vertical space is
+distributed across the visible rows to fill the area above the footer. The conference name
 appears in the banner. Dates are taken from the feed, never shifted to an event
 day automatically. There is no author column when the feed supplies no authors.
 
