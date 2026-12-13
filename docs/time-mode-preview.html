@@ -113,7 +113,7 @@
     }
     .bezel {
       position: absolute;
-      inset: 0 0 auto;
+      inset: 2.4cqw 0 auto;
       z-index: 1;
       display: flex;
       align-items: center;
@@ -186,8 +186,8 @@
       border-top: 1px solid var(--divider);
     }
     .lower > div { white-space: nowrap; }
-    .paper { grid-area: paper; }
-    .screen { grid-area: screen; text-align: right; }
+    .paper { grid-area: paper; transform: translateY(-.4cqw); }
+    .screen { grid-area: screen; text-align: right; transform: translateY(-.4cqw); }
     .clock {
       grid-area: time;
       align-self: stretch;
@@ -201,6 +201,7 @@
       box-shadow: inset 0 -1.5px var(--underline);
       min-width: 29cqw;
     }
+    .clock > span, .clock > strong { position: relative; top: -.4cqw; }
     [data-timer-state="warning"] .clock {
       background: #ffe2c2;
       color: #512d16;
