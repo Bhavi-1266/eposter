@@ -440,7 +440,7 @@ class PreparationTests(unittest.TestCase):
             self.assertEqual(logical.getpixel((w//2,h-footer_height(size)-2)),(255,0,0,255))
 
     def test_media_viewport_reserves_footer_in_every_orientation(self):
-        for size, compact, ledger in (((1920,1080), 48, 60), ((3840,2160), 96, 120)):
+        for size, compact, ledger in (((1920,1080), 48, 70), ((3840,2160), 96, 140)):
             for rotation,side in ((0,'bottom'),(90,'left'),(180,'top'),(270,'right')):
                 for time_mode, expected in ((False, compact), (True, ledger)):
                     with self.subTest(size=size, rotation=rotation, time_mode=time_mode):

@@ -64,7 +64,7 @@ local function render()
         return table.concat(chars)
     end
     local unit = math.min(w,h)
-    local footer_height = math.floor((state.time_mode and .05535*unit or 48*scale) + .5)
+    local footer_height = math.floor((state.time_mode and .065*unit or 48*scale) + .5)
     if state.information and board_visible then
         local page_fade = 0
         if board_started then
