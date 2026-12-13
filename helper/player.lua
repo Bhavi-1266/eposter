@@ -25,11 +25,15 @@ local function render()
     local rotation = tonumber(state.rotation) or 0
     local lw, lh = w, h
     if rotation == 90 or rotation == 270 then lw, lh = h, w end
+    -- Match the info-only outer padding in information_board.board_geometry.
+    local inset = state.information and 10 or 0
+    lw, lh = lw-2*inset, lh-2*inset
     -- Keep in sync with overlay_scale/uncover_overlays in display_handler.py.
     local scale = math.max(0.75, math.min(w, h) / 1080)
     local lines = {}
     local fade = 0
     local function position(x, y)
+        x, y = x+inset, y+inset
         if rotation == 90 then return w-y, x end
         if rotation == 180 then return w-x, h-y end
         if rotation == 270 then return y, h-x end
@@ -98,7 +102,7 @@ local function render()
         end
 
         -- Navy Banner / Standard / None from the approved HTML review.
-        box(0,0,lw,lh,white,'00')
+        box(-inset,-inset,lw+2*inset,lh+2*inset,white,'00')
         box(0,0,lw,g.banner,navy,'00')
         local clock_width = u * (portrait and 19 or 12)
         local clock_size = u * (portrait and 3.6 or 2.2)

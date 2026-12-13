@@ -241,8 +241,10 @@ class DirectoryTests(unittest.TestCase):
                 g = board_geometry(size, with_qr)
                 footer=round(48*max(.75,min(size)/1080))
                 used = g["top"]+g["headings"]+g["row_height"]*g["capacity"]+g["meta"]+footer
-                self.assertLessEqual(used,size[1])
-                self.assertLess(size[1]-used,g["row_height"])
+                self.assertLessEqual(used,size[1]-20)
+                self.assertLess(size[1]-20-used,g["row_height"])
+                self.assertEqual(g["top"]+g["headings"]+g["content_height"]+g["meta"]+footer,
+                                 size[1]-20)
 
     def test_invalid_cache_retains_last_good_entries_but_valid_empty_clears(self):
         with tempfile.TemporaryDirectory() as root:

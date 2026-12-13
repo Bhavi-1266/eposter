@@ -95,7 +95,8 @@ def directory_records(data, api_timezone=None):
 
 def board_geometry(size, with_qr=False):
     """Logical pixel layout for the approved landscape and portrait frames."""
-    width, height = size
+    # Match the info-only 10px inset in player.lua, including the footer.
+    width, height = (value - 20 for value in size)
     portrait = height > width
     unit = min(width, height * 16 / 9) / 100
     footer = round(48 * max(.75, min(size) / 1080))
