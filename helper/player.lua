@@ -188,7 +188,7 @@ local function render()
         -- White Ledger from docs/time-mode-preview.html, scaled to the short edge.
         local mono = 'Liberation Mono'
         local y = lh-footer_height
-        local cy = y+footer_height/2
+        local cy = y+footer_height/2-unit*.004
         local padding = unit*.04
         local divider = math.max(1, math.floor(unit/1080+.5))
         local underline = 2*divider
@@ -207,7 +207,7 @@ local function render()
 
         box(0,y,lw,footer_height,'FFFFFF','00')
         box(0,y,lw,divider,'C4C4C4','00')
-        text(lw-unit*.025,unit*.016,address,unit*.019,'666666',6,false,mono)
+        text(lw-unit*.025,unit*.04,address,unit*.019,'666666',6,false,mono)
 
         local function inline(x, alignment, label, value, size, ink, prefix_size, prefix_ink)
             local prefix = string.format('\\fn%s\\b0\\fs%.3f\\1c&H%s&', mono, prefix_size, prefix_ink)
